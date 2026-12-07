@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class FitnessTools
 {
-    [McpServerTool(Name = "get_fitness")]
+    [McpServerTool(Name = "get_fitness", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's first team as the Medical Centre sees it, read live from the game, highest injury " +
                  "risk first. For each player: condition and match sharpness (percent and the game's word), the game's " +
                  "fatigue number (higher is more tired; it runs below zero, so compare players rather than read it " +

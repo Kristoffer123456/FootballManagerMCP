@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class StatusTools
 {
-    [McpServerTool(Name = "get_status")]
+    [McpServerTool(Name = "get_status", ReadOnly = true, OpenWorld = false)]
     [Description("Check the game's state before other calls: whether the game is running with the MCPFM plugin, " +
                  "whether a save is open, the user's club, the in-game date, and whether the game is processing " +
                  "(continuing to the next day), when other reads may wait or fail. Cheap. Never fails because the " +
