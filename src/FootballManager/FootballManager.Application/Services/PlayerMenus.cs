@@ -38,6 +38,21 @@ internal static class PlayerMenus
         return string.Join(Separator, labels);
     }
 
+    // The label of each level down to the entry at path, as the game labels them.
+    public static List<string> Labels(List<MenuEntry> menu, IReadOnlyList<int> path)
+    {
+        var labels = new List<string>();
+        var entries = menu;
+
+        foreach (var index in path)
+        {
+            labels.Add(entries[index].Label);
+            entries = entries[index].Children;
+        }
+
+        return labels;
+    }
+
     // The game's confirmation for the entry at path. An entry under a named person sits deeper than the plugin expands
     // its payload; the confirmation (the costs, the scouting network) is the player's rather than the scout's, so it's
     // the one of the same duration under another entry, such as any scout.
