@@ -235,7 +235,11 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
         }
 
         // A read back that shows otherwise outweighs the pick and its dialog: the game didn't take it as asked.
-        change.Applied = change.Confirmed == true || (change.Confirmed != false && change.Menu == MenuWrite.Written && change.Dialog switch
+        // A hand-over to the director of football shows no dialog and is only told from its menu entry going: without
+        // that, whether it took isn't known (Confirmed null), which mustn't read as applied.
+        var readBackDecides = change.Action == PlayerMenuAction.DofContractRenewal;
+
+        change.Applied = change.Confirmed == true || (!readBackDecides && change.Confirmed != false && change.Menu == MenuWrite.Written && change.Dialog switch
         {
             DialogState.Answered => true,
             DialogState.NotShown => string.IsNullOrWhiteSpace(confirmation),
@@ -284,7 +288,13 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 }
             }
 
-            change.Notes.Add("His menu still offers handing his renewal to the director of football: check the game before sending it again.");
+            // The game can take the hand-over and leave the entry in his menu until it acts on it: on the test save
+            // (Kasanwirjo, 17/08/2028) the director of football reported on the talks in the inbox later that day. So an
+            // entry still offered doesn't say the hand-over was refused.
+            change.Confirmed = null;
+            change.Notes.Add("His menu still offers handing his renewal to the director of football, which the game can do " +
+                             "until it acts on the hand-over: whether it took isn't known yet. Don't send it again; the " +
+                             "director of football reports on the talks in the inbox (get_inbox) once he starts them.");
         }
         catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)
         {

@@ -482,7 +482,7 @@ public class ContractActionsServiceTests
     }
 
     [Fact]
-    public async Task A_hand_over_his_menu_still_offers_is_not_confirmed()
+    public async Task A_hand_over_his_menu_still_offers_is_unknown_and_partial()
     {
         Offered(PlayerMenuAction.DofContractRenewal);
         Menu(PlayerMenuAction.DofContractRenewal, new MenuEntry { CanRun = true, Label = "Dir. de futebol negocia contrato", Confirmation = "Tem certeza?" });
@@ -490,13 +490,13 @@ public class ContractActionsServiceTests
 
         var change = (await _service.HandRenewalToDofAsync(Reserve, apply: true)).Value;
 
-        Assert.False(change.Confirmed);
+        Assert.Null(change.Confirmed);
         Assert.Equal(AppliedState.Partial, change.Applied);
     }
 
     // Andrey Quintino in the test save, 18/11/2026: no confirmation in the menu, no dialog, and the entry still offered.
     [Fact]
-    public async Task A_change_the_read_back_denies_is_partial_even_without_a_dialog()
+    public async Task A_hand_over_the_read_back_cant_confirm_is_partial_even_without_a_dialog()
     {
         Offered(PlayerMenuAction.DofContractRenewal);
         Menu(PlayerMenuAction.DofContractRenewal, new MenuEntry { CanRun = true, Label = "Dir. de futebol negocia contrato" });
@@ -504,7 +504,7 @@ public class ContractActionsServiceTests
 
         var change = (await _service.HandRenewalToDofAsync(Reserve, apply: true)).Value;
 
-        Assert.False(change.Confirmed);
+        Assert.Null(change.Confirmed);
         Assert.Equal(AppliedState.Partial, change.Applied);
     }
 
