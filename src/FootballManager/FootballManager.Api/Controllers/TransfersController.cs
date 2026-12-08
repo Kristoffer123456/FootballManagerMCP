@@ -25,7 +25,8 @@ public class TransfersController(ITransferService transferService, IPlayerExitSe
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await transferService.MakeOfferAsync(request.PlayerId, request.Fee, apply, cancellationToken);
+        var result = await transferService.MakeOfferAsync(
+            request.PlayerId, request.Terms ?? OfferTerms.Fee, request.Fee, request.ExpectedTotal, apply, cancellationToken);
         return result.ToGetResult<TransferOffer, TransferOfferResponse>(offer => offer.Adapt<TransferOfferResponse>());
     }
 

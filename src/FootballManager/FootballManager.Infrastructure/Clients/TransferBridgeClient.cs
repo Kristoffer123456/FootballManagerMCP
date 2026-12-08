@@ -99,6 +99,36 @@ internal sealed class TransferBridgeClient(GameBridge bridge, IScoutingEditorGam
         return before;
     }
 
+    public async Task<OfferPanel?> PressAsync(OfferPanelButton button, CancellationToken cancellationToken = default)
+    {
+        var elements = await PanelElementsAsync(TransferConstants.OfferPanel, cancellationToken)
+            ?? throw new GameRejectedException("No transfer offer panel is open.");
+        var target = button switch
+        {
+            OfferPanelButton.SuggestTerms => PanelButton(elements, TransferConstants.SuggestTerms),
+            OfferPanelButton.UseDirectorSuggestion => ButtonWhere(elements, TransferConstants.PanelButton,
+                text => TransferConstants.UseDirectorSuggestion.IsMatch(text)),
+            OfferPanelButton.Close => await PanelElementsAsync(TransferConstants.TitleBar, cancellationToken) is { } titleBar
+                ? titleBar.FirstOrDefault(element => element.Type == TransferConstants.BackButton)
+                : null,
+            _ => throw new ArgumentOutOfRangeException(nameof(button), button, null)
+        } ?? throw new GameRejectedException($"The offer panel shows no button for {button} now.");
+        var before = OfferPanel(elements)!;
+
+        await ClickAsync(target.Path, cancellationToken);
+
+        // The panel fills in, or closes, a moment after.
+        OfferPanel? now = before;
+
+        for (var check = 0; check < PressChecks && now is not null && now.Texts.SequenceEqual(before.Texts); check++)
+        {
+            await Task.Delay(Poll, cancellationToken);
+            now = await ReadOfferPanelAsync(cancellationToken);
+        }
+
+        return now;
+    }
+
     public async Task<OfferPanel?> SendOfferAsync(CancellationToken cancellationToken = default)
     {
         var elements = await PanelElementsAsync(TransferConstants.OfferPanel, cancellationToken)
@@ -154,6 +184,13 @@ internal sealed class TransferBridgeClient(GameBridge bridge, IScoutingEditorGam
             Player = TextOf(elements, TransferConstants.OfferPlayer),
             Fee = Fee(elements),
             Advice = SpeakerLines(elements),
+            CanSuggestTerms = PanelButton(elements, TransferConstants.SuggestTerms) is not null,
+            CanUseDirectorSuggestion = ButtonWhere(elements, TransferConstants.PanelButton,
+                text => TransferConstants.UseDirectorSuggestion.IsMatch(text)) is not null,
+            ShowsClubDemands = PanelButton(elements, TransferConstants.AcceptDemands) is not null,
+            Terms = Terms(elements),
+            TransferCost = TextOf(elements, TransferConstants.TransferCost),
+            TotalCost = TextOf(elements, TransferConstants.TotalCost),
             Texts = Texts(elements)
         };
     }
@@ -231,6 +268,43 @@ internal sealed class TransferBridgeClient(GameBridge bridge, IScoutingEditorGam
             .Select(element => element.Text!)
             .Distinct()
             .ToList();
+    }
+
+    // Each line's label and the texts of its row but the label and its buttons: "Sum" => "Kr 12mill | 12000000".
+    internal static List<OfferTerm> Terms(List<UiElementLine> elements)
+    {
+        var buttons = elements.Where(element => element.IsButton).ToList();
+        var terms = new List<OfferTerm>();
+
+        foreach (var label in elements.Where(element => element.Type == TransferConstants.TermLabel
+                                                       && element.Classes.Contains(TransferConstants.TermLabelClass)
+                                                       && element.IsShown
+                                                       && !string.IsNullOrWhiteSpace(element.Text)))
+        {
+            var segments = label.Path.Split('/');
+            var row = string.Join('/', segments.Take(Math.Max(1, segments.Length - TransferConstants.TermRowLevels)));
+            var values = elements
+                .Where(element => element.IsWithin(row)
+                                  && element != label
+                                  && !string.IsNullOrWhiteSpace(element.Text)
+                                  && !buttons.Any(button => element.IsWithin(button.Path)))
+                .Select(element => element.Text!)
+                .Distinct()
+                .ToList();
+
+            terms.Add(new OfferTerm { Label = label.Text!, Value = values.Count > 0 ? string.Join(" | ", values) : null });
+        }
+
+        return terms;
+    }
+
+    // A button of that type on screen whose text (its own, or a text within it) passes the test.
+    private static UiElementLine? ButtonWhere(List<UiElementLine> elements, string type, Func<string, bool> matches)
+    {
+        return elements
+            .Where(element => element.Type == type && element.IsShown)
+            .FirstOrDefault(button => elements.Any(element =>
+                element.IsWithin(button.Path) && element.Text is { } text && matches(text.Trim())));
     }
 
     // One of the panel's own buttons by its label in any of the languages known.

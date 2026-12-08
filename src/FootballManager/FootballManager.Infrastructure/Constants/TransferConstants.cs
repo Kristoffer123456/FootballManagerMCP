@@ -45,6 +45,27 @@ internal static class TransferConstants
     public const string SpeakerJob = "SIText#Job";
     public const string PanelButton = "SIButton#StandardButton";
 
+    // The panel's lines of terms: each label, and four levels up the row holding it and what it's set to (seen in FM27
+    // 27.1.1: "Sum" => "Kr 12mill | 12000000", "Overgangsdato" => "Øyeblikkelig").
+    public const string TermLabel = "SIText#primary-text";
+    public const string TermLabelClass = "body-md-strong";
+    public const int TermRowLevels = 4;
+
+    // The panel's totals at its foot: what it costs now, and in all with instalments and clauses.
+    public const string TransferCost = "SIText#Text_TransferCostValue";
+    public const string TotalCost = "SIText#Text_TotalCostValue";
+
+    // The panel's buttons that fill its terms in, by label (Norwegian, seen in the game; no other language seen yet).
+    // The director of football's names him: "Bruk Jonssons forslag".
+    public static readonly string[] SuggestTerms = ["Foreslå vilkår"];
+    public static readonly string[] AcceptDemands = ["Aksepter krav"];
+    public static readonly Regex UseDirectorSuggestion = new(@"^Bruk .+ forslag$", RegexOptions.CultureInvariant);
+
+    // The panel has no button of its own that closes it ("Gå tilbake" at its foot undoes the last change to the terms):
+    // the title bar's back button does, as it leaves any screen.
+    public const string TitleBar = "Panel#OverviewTitleBar";
+    public const string BackButton = "SIButton#BackButton";
+
     // The panel's "make offer" button, as it reads in the languages seen: Norwegian (bokmål), Brazilian Portuguese.
     public static readonly string[] MakeOffer = ["Legg inn bud", "Fazer Proposta"];
 }

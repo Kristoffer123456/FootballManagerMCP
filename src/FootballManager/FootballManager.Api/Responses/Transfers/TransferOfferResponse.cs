@@ -8,6 +8,15 @@ public class TransferOfferResponse
     public long Fee { get; set; }
     public bool Applied { get; set; }
 
+    /// <summary>Fee, DirectorSuggestion or ClubDemands.</summary>
+    public string? TermsFrom { get; set; }
+
+    /// <summary>The panel's terms: each line's label and what it's set to.</summary>
+    public List<OfferTermResponse>? Terms { get; set; }
+
+    public string? TransferCost { get; set; }
+    public string? TotalCost { get; set; }
+
     /// <summary>The fee the panel started at, before its buttons moved it.</summary>
     public long? StartingFee { get; set; }
 

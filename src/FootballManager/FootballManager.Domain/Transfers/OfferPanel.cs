@@ -14,6 +14,27 @@ public class OfferPanel
     /// <summary>What the director of football says beside the offer: his starting point and suggested clauses.</summary>
     public List<string> Advice { get; set; } = [];
 
+    /// <summary>Whether the panel offers to fill in the selling club's demands ("Foreslå vilkår").</summary>
+    public bool CanSuggestTerms { get; set; }
+
+    /// <summary>Whether it offers the director of football's suggestion ("Bruk Jonssons forslag").</summary>
+    public bool CanUseDirectorSuggestion { get; set; }
+
+    /// <summary>
+    /// Whether it shows the club's demands already ("Aksepter krav" in place of "Foreslå vilkår"): the club stated them
+    /// for an earlier offer, and the panel opens with them filled in.
+    /// </summary>
+    public bool ShowsClubDemands { get; set; }
+
+    /// <summary>The panel's lines of terms: fee, transfer date, instalments, clauses.</summary>
+    public List<OfferTerm> Terms { get; set; } = [];
+
+    /// <summary>What the offer costs now, as the panel writes it ("Kr 12mill").</summary>
+    public string? TransferCost { get; set; }
+
+    /// <summary>What it may cost in all, instalments and clauses included, as the panel writes it ("Kr 49mill").</summary>
+    public string? TotalCost { get; set; }
+
     /// <summary>Every text the panel shows, to tell what changed after a step.</summary>
     public List<string> Texts { get; set; } = [];
 }

@@ -28,6 +28,12 @@ public interface ITransferGameClient
     /// </summary>
     Task<OfferPanel?> StepFeeAsync(bool raise, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Presses one of the panel's buttons that send nothing; the panel once it changed, or as it is if it didn't. Null
+    /// if the panel closed (as <see cref="OfferPanelButton.Close"/> does).
+    /// </summary>
+    Task<OfferPanel?> PressAsync(OfferPanelButton button, CancellationToken cancellationToken = default);
+
     /// <summary>Presses the panel's "make offer" button; the panel after it, or null if it closed.</summary>
     Task<OfferPanel?> SendOfferAsync(CancellationToken cancellationToken = default);
 }

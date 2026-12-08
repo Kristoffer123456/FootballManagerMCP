@@ -10,6 +10,7 @@ public class TransferOfferPanelTests
     private static readonly string[] Lines =
     [
         "0 Panel#TransferOfferTool .panel .panel--visible @0,85 2090x1091",
+        "0/1/9/0/0/0 SIText#primary-text .sitext .global-text-primary .body-md-strong \"Sum\" @701,256 29x18",
         "0/1/0 FMCombobox#combobox .si-combobox @1472,249 220x32",
         "0/1/0/0 SIText .sitext .si-combobox__preview-element \"Kr 3,75mill\" @1485,255 124x20",
         "0/1/0/1 SILongField .unity-long-field @1472,249 150x32",
@@ -47,5 +48,13 @@ public class TransferOfferPanelTests
             "Speiderne våre mener Aalberg ville vært en strålende signering for framtiden.",
             "Til å begynne med vil jeg foreslå Kr 7mill nå og Kr 13mill i avdrag."
         ], TransferBridgeClient.SpeakerLines(Elements()));
+    }
+
+    [Fact]
+    public void Each_line_of_terms_is_its_label_and_its_row_s_texts_but_the_buttons()
+    {
+        var term = Assert.Single(TransferBridgeClient.Terms(Elements()));
+
+        Assert.Equal(("Sum", "Kr 3,75mill | 3750000"), (term.Label, term.Value));
     }
 }

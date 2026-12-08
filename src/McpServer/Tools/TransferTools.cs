@@ -9,35 +9,46 @@ public static class TransferTools
 {
     [McpServerTool(Name = "make_transfer_offer", Destructive = true, OpenWorld = false)]
     [Description("Make a transfer offer for a player of another club in the user's running Football Manager 27 save, " +
-                 "through the game's transfer offer panel: it opens from his menu, its fee is moved with the panel's " +
-                 "+/− buttons to exactly the fee asked, and its \"make offer\" button (\"Legg inn bud\" in Norwegian) " +
-                 "sends it with the panel's other terms as they start (no instalments or clauses). The player must be " +
-                 "one the scouting tools or a team's squad have listed (FM id). By default a dry run that opens nothing: " +
-                 "it shows the player, his club and the fee. An offer commits the club's money if accepted: show the " +
-                 "user the player, club and fee, and apply only once the user has explicitly agreed to that fee. With " +
-                 "apply=true it refuses (nothing sent) while an offer panel is already open; otherwise it opens the " +
-                 "panel, moves the fee and sends it only if the panel then shows exactly that fee. A fee the buttons " +
-                 "can't reach exactly, or more than 100 presses from where the panel starts, is refused with nothing " +
-                 "sent and the panel left open for the user to close. Returns startingFee (the panel's own starting " +
-                 "value, in the game's currency units), advice (the director of football's lines beside the panel, in " +
-                 "the game's language), sent, and response (what the panel showed after). The club answers later, in " +
-                 "the inbox: read it with get_inbox and get_transfer_activity; never send the same offer again while " +
-                 "it waits. Tell the user, before applying, not to click in the game for about a minute: a few seconds " +
-                 "to open, about a second per press. Refused while a match is being played." +
+                 "through the game's transfer offer panel, opened from his menu; its \"make offer\" button (\"Legg inn " +
+                 "bud\") sends it as the panel then stands. The player must be one the scouting tools or a team's squad " +
+                 "have listed (FM id). terms picks how the panel is set: \"Fee\" (the default) moves its fee with the " +
+                 "+/− buttons to exactly fee, other terms as the panel starts them (no instalments or clauses); " +
+                 "\"DirectorSuggestion\" presses the director of football's button (\"Bruk <name>s forslag\"), which " +
+                 "fills in his suggested fee, instalments and clauses; \"ClubDemands\" presses \"Foreslå vilkår\", which " +
+                 "fills in what the selling club demands. Neither button sends anything to the club. Dry run (the " +
+                 "default): with Fee it opens nothing and shows the player, his club and the fee; with the other terms " +
+                 "it opens the panel, presses the button, returns the terms and closes the panel again (\"Gå tilbake\"), " +
+                 "sending nothing. Returns terms (each line of the panel: label and value, e.g. \"Sum\": \"Kr 12mill | " +
+                 "12000000\", instalments, per-match fees, sell-on percentage), transferCost (paid now) and totalCost " +
+                 "(the most it may cost in all), as the game writes them, plus startingFee and advice (the director of " +
+                 "football's lines). An offer commits the club's money if accepted: show the user the player, club and " +
+                 "terms with totalCost, and apply only once the user has explicitly agreed. apply=true refuses (nothing " +
+                 "sent) while an offer panel is already open; it opens the panel, sets the terms the same way, and " +
+                 "sends only if the panel then shows exactly the fee (Fee) or exactly expectedTotal as totalCost (the " +
+                 "other terms: the game may change them from one day to the next, so pass the dry run's totalCost " +
+                 "unchanged). Anything that stops it closes the panel, with nothing sent. A fee the buttons can't reach " +
+                 "exactly (they move in steps, e.g. kr 250 000), or more than 100 presses away, is refused. The club " +
+                 "answers later, in the inbox: get_inbox and get_transfer_activity; never send the same offer again " +
+                 "while it waits. Tell the user, before applying, not to click in the game for about a minute. Refused " +
+                 "while a match is being played." +
                  " Writes are refused (400, nothing sent) unless the open save is the test save, or the configured real " +
                  "save on a game version cleared for writes; the real save is copied first.")]
     public static async Task<string> MakeTransferOffer(
         IHttpClientFactory httpFactory,
         [Description("The player's FM id.")]
         int playerId,
-        [Description("The fee offered, in the game's currency units (NOK here), e.g. 5000000 for kr 5 mill.")]
-        long fee,
-        [Description("False (the default) only checks. True opens the panel and sends the offer: only once the user has agreed to this fee.")]
+        [Description("With terms=Fee (and only then): the fee offered, in the game's currency units (NOK here), e.g. 5000000 for kr 5 mill.")]
+        long? fee = null,
+        [Description("Fee (default), DirectorSuggestion or ClubDemands.")]
+        string terms = "Fee",
+        [Description("Needed with apply=true and terms other than Fee: the dry run's totalCost, unchanged, as the user agreed to it.")]
+        string? expectedTotal = null,
+        [Description("False (the default) only checks. True sends the offer: only once the user has agreed to these terms.")]
         bool apply = false)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
         var response = await http.PostAsJsonAsync(
-            $"/api/v1/transfers/offer?apply={apply.ToString().ToLowerInvariant()}", new { playerId, fee });
+            $"/api/v1/transfers/offer?apply={apply.ToString().ToLowerInvariant()}", new { playerId, fee, terms, expectedTotal });
         return await response.ReadContentOrError();
     }
 

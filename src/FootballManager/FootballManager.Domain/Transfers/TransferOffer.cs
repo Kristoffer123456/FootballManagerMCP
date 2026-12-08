@@ -7,8 +7,18 @@ public class TransferOffer
     public required string PlayerName { get; set; }
     public string? Club { get; set; }
 
-    /// <summary>The fee asked for, in the game's currency units.</summary>
+    /// <summary>The fee asked for, in the game's currency units; 0 when the terms come from a button of the panel.</summary>
     public long Fee { get; set; }
+
+    public OfferTerms TermsFrom { get; set; } = OfferTerms.Fee;
+
+    /// <summary>The panel's terms as the offer stood before it went (or, for a dry run, would go).</summary>
+    public List<OfferTerm> Terms { get; set; } = [];
+
+    /// <summary>What it costs now, and may cost in all, as the panel writes them.</summary>
+    public string? TransferCost { get; set; }
+
+    public string? TotalCost { get; set; }
 
     /// <summary>False for a dry run, which opens nothing.</summary>
     public bool Applied { get; set; }
