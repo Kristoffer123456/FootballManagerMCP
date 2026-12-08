@@ -20,8 +20,11 @@ public class PlayerContractResponse
     /// <summary>The game's estimate of his value.</summary>
     public string? Value { get; set; }
 
-    /// <summary>His club's asking price, when it has set one.</summary>
+    /// <summary>His club's asking price, when it has set one, in <see cref="AskingPriceCurrency"/> (not the currency of Value).</summary>
     public long? AskingPrice { get; set; }
+
+    /// <summary>"GBP": the game keeps money in pounds whatever currency its screens show.</summary>
+    public string? AskingPriceCurrency { get; set; }
 
     public string? TransferStatus { get; set; }
 

@@ -24,8 +24,14 @@ public class PlayerContract
     /// <summary>The game's estimate of his value, e.g. "0 €" or "40K € - 55K €".</summary>
     public string? Value { get; set; }
 
-    /// <summary>His club's asking price, when it has set one.</summary>
+    /// <summary>
+    /// His club's asking price, when it has set one: a number in the game's own unit (<see cref="AskingPriceCurrency"/>),
+    /// where <see cref="Value"/> is the game's text in the screens' currency.
+    /// </summary>
     public long? AskingPrice { get; set; }
+
+    /// <summary>The currency of <see cref="AskingPrice"/> (pounds, as the game keeps money); null without one.</summary>
+    public string? AskingPriceCurrency => AskingPrice is null ? null : Finances.ClubFinances.Currency;
 
     /// <summary>E.g. "Not set", "Listed for transfer".</summary>
     public string? TransferStatus { get; set; }

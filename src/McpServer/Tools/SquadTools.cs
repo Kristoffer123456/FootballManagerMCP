@@ -15,7 +15,8 @@ public static class SquadTools
                  "Wanted (the clubs watching them), AvailableForReserveTeam, reactions to press conferences and team " +
                  "talks, needing a rest, language courses, and so on. Players on trial at the club are in the squad " +
                  "too, with trialUntil, the day their trial ends (end_trials lets them go). Loaned-out players are in " +
-                 "it with OnLoanTo; an agreed move shows as FutureTransfer, with the club and the day. Optionally each " +
+                 "it too: includeContract shows them by loan.toClub (the game doesn't always flag them with an " +
+                 "OnLoanTo status); an agreed move shows as FutureTransfer, with the club and the day. Optionally each " +
                  "player's visible attributes (1-20), grouped as technical, mental, physical and goalkeeping; a range " +
                  "like '11-14' means scouting is incomplete. Text values (positions, roles, morale, personality) are in " +
                  "the game's display language. Fails with a 503 when the game isn't running or no save is loaded.")]
