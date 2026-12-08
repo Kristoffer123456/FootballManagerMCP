@@ -104,6 +104,7 @@ public class TransferService(ITransferGameClient game, ISaveGuard saveGuard) : I
                 "Ask the user to close the panel.");
         }
 
+        offer.Club ??= panel.Club;
         offer.StartingFee = panel.Fee;
         offer.Advice = panel.Advice;
 

@@ -39,9 +39,8 @@ internal static class TransferConstants
 
     public static readonly HashSet<string> Millions = ["mill", "MI", "M"];
 
-    // The column of the staff member beside the panel (the director of football on an offer): what he says, and the
-    // panel's own buttons, whose texts are in the game's display language.
-    public const string SpeakerColumn = "TemplateContainer#SingleNPCPanel";
+    // The staff member beside the panel (the director of football on an offer): his name and job, and the panel's own
+    // buttons, whose texts are in the game's display language.
     public const string SpeakerName = "SIText#Name";
     public const string SpeakerJob = "SIText#Job";
     public const string PanelButton = "SIButton#StandardButton";

@@ -203,18 +203,26 @@ internal sealed class TransferBridgeClient(GameBridge bridge, IScoutingEditorGam
         return Math.Abs(number * unit - fee) <= halfStep;
     }
 
-    // What the staff member beside the panel says: his column's texts, but for his name, his job and the buttons.
-    private static List<string> SpeakerLines(List<UiElementLine> elements)
+    // What the staff member beside the panel says (the director of football on an offer): the texts of the block
+    // that holds his name and the panel's first own button, but for his name, his job and the buttons. On FM27 the
+    // column is no named container: the block is the deepest one both lie under. Other staff (an assistant's advice)
+    // sit in blocks of their own, left out.
+    internal static List<string> SpeakerLines(List<UiElementLine> elements)
     {
-        if (elements.FirstOrDefault(element => element.Type == TransferConstants.SpeakerColumn) is not { } column)
+        var name = elements.FirstOrDefault(element => element.Type == TransferConstants.SpeakerName && element.IsShown);
+        var firstButton = elements.FirstOrDefault(element => element.Type == TransferConstants.PanelButton && element.IsShown);
+
+        if (name is null || firstButton is null)
         {
             return [];
         }
 
+        var block = string.Join('/', name.Path.Split('/').Zip(firstButton.Path.Split('/'))
+            .TakeWhile(pair => pair.First == pair.Second).Select(pair => pair.First));
         var buttons = elements.Where(element => element.Type == TransferConstants.PanelButton).ToList();
 
         return elements
-            .Where(element => element.IsWithin(column.Path)
+            .Where(element => element.IsWithin(block)
                               && element.IsShown
                               && !string.IsNullOrWhiteSpace(element.Text)
                               && element.Type != TransferConstants.SpeakerName
