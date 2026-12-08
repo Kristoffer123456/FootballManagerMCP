@@ -12,7 +12,8 @@ public static class TransferTargetTools
                  "running game (the right click on him): action WithdrawOffer (withdraw the transfer offer made for him " +
                  "that his club hasn't answered; the game's same entry withdraws a trial offer), MarkDofTarget (add him to " +
                  "the director of football's transfer targets, which lets him pursue the player, bids included) or " +
-                 "UnmarkDofTarget (take him off them). The action is " +
+                 "UnmarkDofTarget (take him off them). On FM27 27.1.1 the game's entry for MarkDofTarget (\"Sett på " +
+                 "ønskelisten\") opens a screen of its own, so it is refused there: the user adds him in the game. The action is " +
                  "required. The game offers only what fits where he stands: an action his menu doesn't offer now is " +
                  "refused with where he stands, and nothing is sent. The player must be one the scouting tools, a team's " +
                  "squad or search_database have listed. By default a dry run that sends nothing: it returns choice (the " +
