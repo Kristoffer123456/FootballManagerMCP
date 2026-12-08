@@ -87,6 +87,8 @@ Everything runs on your PC. Nothing is sent anywhere, except what your AI client
 | | `set_training` | Changes players' additional focus and intensity (or rests them), and sessions of the schedule |
 | Database | `search_database` | The game's search box: any player, staff member, club, competition or nation in the world |
 | Inbox | `get_inbox` | Your messages, newest first, with forwarded press articles on request |
+| | `get_message_options` | The answers a message offers (its buttons), read without opening it, and how many answers the inbox still needs before Continue |
+| | `reply_to_message` | Answers a message with one of its plain replies (e.g. accept or reject a club's counter-offer); options that open a panel are refused |
 | Game | `get_status` | Whether the game and plugin are running, a save is open, your club, the in-game date, and whether the game is processing |
 
 Names and labels come in the game's display language. Settings and roles also come as the game's English keys
