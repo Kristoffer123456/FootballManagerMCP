@@ -21,8 +21,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
-    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/contextaction"];
-    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/contextaction"];
+    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction"];
+    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction"];
     private const string WriteHeader = "X-MCPFM-Write";
 
     private readonly HttpListener _listener = new();
@@ -198,6 +198,7 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/set" => Json(() => SetAsync(query)),
         "/event" => Json(() => SendEventAsync(query)),
         "/native" => Json(() => SendNativeEventAsync(query)),
+        "/newsaction" => Json(() => OpenNewsActionAsync(query)),
         "/contextaction" => Json(() => ContextActionAsync(query)),
         "/move" => Json(() => MoveAsync(query)),
         "/pick" => Json(() => PickAsync(query)),
@@ -251,6 +252,21 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
     }
 
     // A menu entry run as the context menu runs it (PluginContextMenuContributor.PerformAction): see ContextAction.
+    // A menu entry or message button that opens a panel (make an offer, negotiate a contract): see NewsActionPanel.
+    private static async Task<string> OpenNewsActionAsync(NameValueCollection query)
+    {
+        var timeout = AnswerTimeout(query);
+        var send = query["dryRun"] != "true";
+
+        if (send)
+        {
+            await WriteGuard.EnsureAllowedAsync(query["confirm"] == "true", timeout);
+        }
+
+        var actionId = ParseOptionalInt(query["action"]) ?? throw new ArgumentException("Give action=<NewsAction id>, e.g. 6 to make an offer.");
+        return await NewsActionPanel.OpenAsync(GetQuery(query), actionId, ParseOptionalInt(query["card"]) ?? -1, Fields(query), send, timeout);
+    }
+
     private static async Task<string> ContextActionAsync(NameValueCollection query)
     {
         var timeout = AnswerTimeout(query);

@@ -429,6 +429,19 @@ internal sealed class ScoutingEditorBridgeClient(
         return $"#{actionId.ToString(CultureInfo.InvariantCulture)}";
     }
 
+    // An entry that opens a panel sends no event of its own (EventFmxDoAction opens nothing): the plugin's /newsaction
+    // opens the panel with the references the entry carries, as the click does.
+    public async Task OpenPanelAsync(int playerId, PlayerMenuAction action, int newsAction, CancellationToken cancellationToken = default)
+    {
+        var player = await PlaceAsync(playerId, cancellationToken);
+
+        await bridge.WriteAsync<JsonElement>(
+            OnAction(player, ScoutingConstants.ActionIdOf(action)).ToWrite("/newsaction",
+                ("action", Format(newsAction)),
+                ("field", $"References:@{ScoutingConstants.MenuItems}[0].ActionData.ActionDataReferences")),
+            cancellationToken);
+    }
+
     public async Task<ScoutedPlayer?> RunMenuEntryAsync(
         int playerId, PlayerMenuAction action, IReadOnlyList<int> entry, CancellationToken cancellationToken = default)
     {

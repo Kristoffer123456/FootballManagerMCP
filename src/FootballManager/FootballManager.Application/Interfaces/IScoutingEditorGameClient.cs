@@ -44,6 +44,13 @@ public interface IScoutingEditorGameClient
     Task<HashSet<PlayerMenuAction>> GetOfferedActionsAsync(int playerId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Opens the panel the player's menu entry for <paramref name="action"/> opens (e.g. the transfer offer panel), as
+    /// the click does: the UI's OpenNewsActionPanelEvent with <paramref name="newsAction"/> and the references the entry
+    /// carries. Opening sends nothing to another club; what the panel does is up to its own buttons.
+    /// </summary>
+    Task OpenPanelAsync(int playerId, PlayerMenuAction action, int newsAction, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// A team's squad, by the team's FM id (a team of the user's competitions, or a club the game's search has listed),
     /// with each player made reachable for <see cref="GetMenuAsync"/>; null for a team neither has listed.
     /// </summary>
