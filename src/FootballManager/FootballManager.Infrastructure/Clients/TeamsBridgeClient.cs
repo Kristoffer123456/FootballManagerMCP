@@ -112,7 +112,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
         var record = await bridge.GetRecordAsync<BridgeFormationAnalysisDto>(
-            From(root).Base(path).Props([PreparationConstants.ExpectedFormations]), cancellationToken);
+            From(root, path).Base(path).Props([PreparationConstants.ExpectedFormations]), cancellationToken);
 
         return new FormationAnalysis
         {
@@ -142,7 +142,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             .ToDictionary(group => group.Key, group => group.First());
 
         var players = await Task.WhenAll(slots.Select((_, i) => bridge.GetRecordAsync<BridgeExpectedPlayerDto>(
-            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.ExpectedPlayers}", i)}.{PreparationConstants.ExpectedPlayer}")
+            From(root, path).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.ExpectedPlayers}", i)}.{PreparationConstants.ExpectedPlayer}")
                 .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, true)
                 .Props([GameConstants.UniqueId, GameConstants.Name]),
@@ -180,13 +180,13 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
         var goalsRead = bridge.GetRecordAsync<BridgeGoalAnalysisDto>(
-            From(root).Base(path).Props([
+            From(root, path).Base(path).Props([
                 PreparationConstants.GoalsScored, PreparationConstants.GoalsConceded, PreparationConstants.AssistsScored,
                 PreparationConstants.AssistsConceded, PreparationConstants.ScorerPositions, PreparationConstants.ConcederPositions
             ]),
             cancellationToken);
         var setPiecesRead = bridge.GetRecordAsync<BridgeSetPieceAnalysisDto>(
-            From(root).Base(path).WithHumanAndTeam().Context(PreparationConstants.SetPieceAboutUs, false)
+            From(root, path).Base(path).WithHumanAndTeam().Context(PreparationConstants.SetPieceAboutUs, false)
                 .Props([PreparationConstants.SetPieceAnalysis]),
             cancellationToken);
         await Task.WhenAll(goalsRead, setPiecesRead);
@@ -211,9 +211,9 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
         var reportRead = bridge.GetRecordAsync<BridgeOppositionReportDto>(
-            From(root).Base(path).Props(PreparationConstants.ReportPaths), cancellationToken);
+            From(root, path).Base(path).Props(PreparationConstants.ReportPaths), cancellationToken);
         var injuredRead = bridge.GetListAsync<BridgeInjuredPlayerDto>(
-            From(root).List($"{path}.{PreparationConstants.InjuryList}").Props(PreparationConstants.InjuredPaths),
+            From(root, path).List($"{path}.{PreparationConstants.InjuryList}").Props(PreparationConstants.InjuredPaths),
             cancellationToken,
             gapsExpected: true);
         await Task.WhenAll(reportRead, injuredRead);
@@ -221,7 +221,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         var report = (await reportRead).Values;
         var bans = report.Bans ?? [];
         var banned = await Task.WhenAll(bans.Select((_, i) => bridge.GetRecordAsync<BridgeReportPlayerDto>(
-            From(root).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i)}.{PreparationConstants.BannedPlayer}")
+            From(root, path).Base($"{TeamConstants.Item($"{path}.{PreparationConstants.Bans}", i)}.{PreparationConstants.BannedPlayer}")
                 .Props([GameConstants.UniqueId, GameConstants.Name]),
             cancellationToken)));
 
@@ -244,12 +244,12 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
         var styleRead = bridge.GetRecordAsync<BridgeTacticalStyleValuesDto>(
-            From(root).Base(path)
+            From(root, path).Base(path)
                 .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
                 .Props([PreparationConstants.TacticalStyle]),
             cancellationToken);
         var managerRead = bridge.GetRecordAsync<BridgeManagerDto>(
-            From(root).Base($"{path}.{PreparationConstants.Manager}").Props(PreparationConstants.ManagerPaths), cancellationToken);
+            From(root, path).Base($"{path}.{PreparationConstants.Manager}").Props(PreparationConstants.ManagerPaths), cancellationToken);
         await Task.WhenAll(styleRead, managerRead);
 
         var style = (await styleRead).Values.Style;
@@ -272,7 +272,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
     {
         var (root, path, name) = await RequireAsync(teamId, cancellationToken);
         var hub = (await bridge.GetRecordAsync<BridgeDataHubValuesDto>(
-            From(root).Base(path)
+            From(root, path).Base(path)
                 .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
                 .Props([PreparationConstants.KeyFindings]),
             cancellationToken)).Values.KeyFindings;
@@ -383,9 +383,12 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
             ?? throw new ArgumentException($"Team {teamId} isn't in the user's league or competitions.", nameof(teamId));
     }
 
-    private static BridgeQuery From(string root)
+    // A team found in a cup or European competition is reached through the user's fixture list
+    // ("Club.MainTeam.FixtureList[17].Competition.TeamList[146]"), which the game only answers when the query sizes it.
+    internal static BridgeQuery From(string root, string teamPath)
     {
-        return root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman();
+        var query = root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman();
+        return teamPath.Contains($".{TeamConstants.FixtureList}[", StringComparison.Ordinal) ? query.FixtureWindow() : query;
     }
 
     // The expected line-up with the roles of one phase, as the user's team's report asks for it.
@@ -393,7 +396,7 @@ internal sealed class TeamsBridgeClient(GameBridge bridge, GameVocabulary vocabu
         string root, string path, bool inPossession, CancellationToken cancellationToken)
     {
         return bridge.GetRecordAsync<BridgeExpectedTacticValuesDto>(
-            From(root).Base(path)
+            From(root, path).Base(path)
                 .Ref(PreparationConstants.TeamRequestingReport, TeamConstants.OwnTeam)
                 .Context(TacticConstants.InPossession, inPossession)
                 .Props([PreparationConstants.ExpectedTactic]),
