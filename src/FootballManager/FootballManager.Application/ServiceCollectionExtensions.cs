@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISaveGuard, SaveGuard>();
         services.AddScoped<IContractActionsService, ContractActionsService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
+        services.AddScoped<IPlayerExitService, PlayerExitService>();
         return services;
     }
 }

@@ -13,6 +13,12 @@ internal static class TeamConstants
     public const string OwnFixtures = OwnTeam + "." + FixtureList;
     public const string CompetitionTeams = "Competition.TeamList";
 
+    // The club's other own players: its highest youth team's, and those it has out on loan (in neither squad while
+    // away). From the viniciuscffreitas fork, where they were read on the user's club; not yet seen on FM27 here, so a
+    // read of them that fails is skipped (see ScoutingEditorBridgeClient.FindInClubAsync).
+    public const string YouthPlayers = "Club.HighestLevelYouthTeam.Players";
+    public const string PlayersOutOnLoan = "Club.PlayersOutOnLoan";
+
     // On a team record.
     public const string FixtureList = "FixtureList";
     public const string Players = "Players";

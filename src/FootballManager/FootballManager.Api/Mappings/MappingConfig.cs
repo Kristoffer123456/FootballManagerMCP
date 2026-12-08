@@ -376,6 +376,9 @@ public class MappingConfig
         config.NewConfig<PenaltyKick, PenaltyKickResponse>();
         config.NewConfig<TransferTargetChange, TransferTargetResponse>()
             .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
+        config.NewConfig<PlayerExit, PlayerExitResponse>()
+            .Map(dest => dest.Choices, src => src.Choices.Count > 0 ? src.Choices : null)
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
 
         // What didn't happen, or what the game no longer keeps, is left out.
         config.NewConfig<MatchDetail, MatchDetailResponse>()

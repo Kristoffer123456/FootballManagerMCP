@@ -182,6 +182,12 @@ internal sealed class ScoutingEditorBridgeClient(
 
         var found = await FindInAsync(playerIds, lists, cancellationToken);
 
+        // Then the club's youth team and its players out on loan (manage_player_exit recalls or extends a loan).
+        foreach (var (id, player) in await FindInClubAsync(Missing(playerIds, found), cancellationToken))
+        {
+            found[id] = player;
+        }
+
         // Then where the player search listed the rest, one read each.
         foreach (var id in Missing(playerIds, found))
         {
@@ -208,6 +214,37 @@ internal sealed class ScoutingEditorBridgeClient(
         }
 
         // Not the whole player search, as FindPlayerAsync does for one: thousands of results take minutes to read.
+        return found;
+    }
+
+    // The players of these ids in the club's youth team or out on loan. Those lists come from the viniciuscffreitas
+    // fork and haven't been read on FM27 here yet: a list the game fails to read is skipped, so the other lookups go on.
+    private async Task<Dictionary<int, ScoutedPlayer>> FindInClubAsync(List<int> playerIds, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<int, ScoutedPlayer>();
+
+        foreach (var list in new[] { TeamConstants.PlayersOutOnLoan, TeamConstants.YouthPlayers })
+        {
+            var missing = Missing(playerIds, found);
+
+            if (missing.Count == 0)
+            {
+                break;
+            }
+
+            try
+            {
+                foreach (var (id, player) in await FindInAsync(missing, [(list, null)], cancellationToken))
+                {
+                    found[id] = player;
+                }
+            }
+            catch (GameUnavailableException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Not a list the game knows (or it failed now): the player may still be found elsewhere.
+            }
+        }
+
         return found;
     }
 
