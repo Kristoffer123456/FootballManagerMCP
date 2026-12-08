@@ -46,7 +46,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFitnessGameClient, FitnessBridgeClient>();
         services.AddScoped<IFinancesGameClient, FinancesBridgeClient>();
         services.AddScoped<IScoutingGameClient, ScoutingBridgeClient>();
-        services.AddScoped<IScoutingEditorGameClient, ScoutingEditorBridgeClient>();
+        services.AddScoped<ScoutingEditorBridgeClient>();
+        services.AddScoped<IScoutingEditorGameClient>(provider => provider.GetRequiredService<ScoutingEditorBridgeClient>());
+        services.AddScoped<IPlayerPlaces>(provider => provider.GetRequiredService<ScoutingEditorBridgeClient>());
         services.AddScoped<IPlayerSearchGameClient, PlayerSearchBridgeClient>();
         services.AddScoped<IInboxGameClient, InboxBridgeClient>();
         services.AddScoped<ITrainingGameClient, TrainingBridgeClient>();
@@ -54,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContractsGameClient, ContractsBridgeClient>();
         services.AddScoped<ITransferActivityGameClient, TransferActivityBridgeClient>();
         services.AddScoped<ITransferGameClient, TransferBridgeClient>();
+        services.AddScoped<IPlayerTransferStatusGameClient, PlayerTransferStatusBridgeClient>();
         services.AddScoped<GameDialogs>();
         services.AddScoped<ISaveSessionGameClient, SaveSessionBridgeClient>();
         services.AddSingleton<ISaveFiles, LocalSaveFiles>();

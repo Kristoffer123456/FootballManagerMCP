@@ -7,6 +7,30 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TransferTools
 {
+    [McpServerTool(Name = "get_player_transfer_status", ReadOnly = true, OpenWorld = false)]
+    [Description("Where a player of another club stands in the transfer market, from the user's club's side, in their " +
+                 "running Football Manager 27 save, read live on the player himself. Read only. Use it to follow a " +
+                 "pursuit, above all after a bid: the game drops a bid from its transfer activity once its talks end " +
+                 "(refused, withdrawn, or his contract not agreed), and the inbox keeps only its newest messages. The " +
+                 "player must be one the scouting tools, a team's squad or search_database have listed (FM id). " +
+                 "Returns: playerId, name, club, clubTransferStatus (his status at his club, e.g. \"Ikke valgt\"), " +
+                 "wage, valueRange, activeOffers (offers for him under way from any club), recentOfferType (the latest " +
+                 "offer's type), canMakeOffer and canBeOfferedContract (what the game lets the user's club do now), " +
+                 "requiresPromises (his contract talks begin with promises he wants agreed first), interest (each club " +
+                 "after him: club, interest, offerType, date, cost; \"-\" where the game has nothing), negotiations " +
+                 "(the user's club's offers for him under way, as get_transfer_activity lists them), menuActions (the " +
+                 "recruitment entries his menu offers now: MakeOffer, WithdrawOffer, NegotiateContract, OfferTrial, " +
+                 "EndTrial) and notes. Texts and money as the game shows them. 404 when no list the tools read holds " +
+                 "him; 503 when the game isn't running or no save is loaded.")]
+    public static async Task<string> GetPlayerTransferStatus(
+        IHttpClientFactory httpFactory,
+        [Description("The player's FM id, as the scouting tools or search_database list it.")] int playerId)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.GetAsync($"/api/v1/transfers/{playerId}/status");
+        return await response.ReadContentOrError();
+    }
+
     [McpServerTool(Name = "make_transfer_offer", Destructive = true, OpenWorld = false)]
     [Description("Make a transfer offer for a player of another club in the user's running Football Manager 27 save, " +
                  "through the game's transfer offer panel, opened from his menu; its \"make offer\" button (\"Legg inn " +

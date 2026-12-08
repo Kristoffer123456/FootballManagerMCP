@@ -26,6 +26,17 @@ internal sealed record PlayerPlace(
     /// <summary>The player himself, read from his root.</summary>
     public BridgeQuery Read()
     {
-        return On(Root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman()).Base(Path);
+        return On(FromRoot()).Base(Path);
+    }
+
+    /// <summary>A list of his, e.g. the clubs after him: the list path goes through him from his root.</summary>
+    public BridgeQuery ReadList(string property)
+    {
+        return On(FromRoot()).List($"{Path}.{property}");
+    }
+
+    private BridgeQuery FromRoot()
+    {
+        return Root == GameConstants.GameRoot ? BridgeQuery.FromGame() : BridgeQuery.FromHuman();
     }
 }

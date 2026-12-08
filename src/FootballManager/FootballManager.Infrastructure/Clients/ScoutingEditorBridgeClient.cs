@@ -25,7 +25,7 @@ internal sealed class ScoutingEditorBridgeClient(
     TeamsBridgeClient teams,
     CompetitionPlaces competitionPlaces,
     GameDialogs dialogs)
-    : IScoutingEditorGameClient
+    : IScoutingEditorGameClient, IPlayerPlaces
 {
     // The game shows a change a frame or more after its event.
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(3);
@@ -830,6 +830,16 @@ internal sealed class ScoutingEditorBridgeClient(
     private Task<BridgeWriteResultDto> SetAsync(BridgeQuery target, string path, string value, CancellationToken cancellationToken)
     {
         return bridge.WriteAsync<BridgeWriteResultDto>(target.ToWrite("/set", ("path", path), ("value", value)), cancellationToken);
+    }
+
+    public async Task<PlayerPlace?> PlaceOfAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        if (!(await FindPlayersAsync([playerId], cancellationToken)).ContainsKey(playerId))
+        {
+            return null;
+        }
+
+        return await PlaceAsync(playerId, cancellationToken);
     }
 
     private async Task<PlayerPlace> LocateAsync(int playerId, CancellationToken cancellationToken)
