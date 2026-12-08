@@ -473,6 +473,7 @@ public class MappingConfig
         config.NewConfig<BridgeMenuItemDto, MenuEntry>()
             .Map(dest => dest.Label, src => MenuLabel(src))
             .Map(dest => dest.CanRun, src => MenuRuns(src))
+            .Map(dest => dest.Disabled, src => MenuGreyedOut(src))
             .Map(dest => dest.Confirmation, src => MenuConfirmation(src))
             .Map(dest => dest.ConfirmationIsWarning, src => MenuWarns(src))
             .Map(dest => dest.Children, src => src.ChildList ?? new List<BridgeMenuItemDto>());
@@ -968,8 +969,14 @@ public class MappingConfig
 
     private static bool MenuRuns(BridgeMenuItemDto item)
     {
-        var fields = MenuFields(item);
-        return fields.Event == ScoutingConstants.DoActionEventId && fields.Disabled != true;
+        return MenuFields(item).Event == ScoutingConstants.DoActionEventId && !MenuGreyedOut(item);
+    }
+
+    // The game greys out an entry in its RowData or beside it: one already done can come as
+    // {"RowData":{..., "Disabled":false}, "Disabled":true, "Hint":"..."}.
+    private static bool MenuGreyedOut(BridgeMenuItemDto item)
+    {
+        return item.Disabled == true || item.RowData?.Disabled == true;
     }
 
     private static BridgeMenuItemDto MenuFields(BridgeMenuItemDto item)
