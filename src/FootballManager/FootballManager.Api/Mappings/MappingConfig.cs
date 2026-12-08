@@ -1,5 +1,6 @@
 using FootballManager.Api.Requests.Scouting;
 using FootballManager.Api.Responses.Competitions;
+using FootballManager.Api.Responses.Contracts;
 using FootballManager.Api.Requests.Tactics.Editing;
 using FootballManager.Api.Requests.Training;
 using FootballManager.Api.Responses.Database;
@@ -10,9 +11,11 @@ using FootballManager.Api.Responses.Players;
 using FootballManager.Api.Responses.Scouting;
 using FootballManager.Api.Responses.Teams;
 using FootballManager.Api.Responses.Trials;
+using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
 using FootballManager.Domain.Competitions;
+using FootballManager.Domain.Contracts;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
@@ -21,6 +24,7 @@ using FootballManager.Domain.Players;
 using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Tactics;
 using FootballManager.Domain.Tactics.Editing;
+using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
@@ -59,6 +63,13 @@ public class MappingConfig
 
         config.NewConfig<TacticalPosition, string?>()
             .MapWith(src => src == null ? null : src.Code);
+
+        config.NewConfig<SquadPlayerContract, SquadPlayerContractResponse>();
+        config.NewConfig<TeamStaff, StaffResponse>();
+        config.NewConfig<StaffAttribute, StaffAttributeResponse>();
+        config.NewConfig<StaffMember, StaffMemberResponse>()
+            .Map(dest => dest.CoachingAttributes, src => src.CoachingAttributes.Count > 0 ? src.CoachingAttributes : null)
+            .Map(dest => dest.MedicalAttributes, src => src.MedicalAttributes.Count > 0 ? src.MedicalAttributes : null);
 
         config.NewConfig<TacticalEffectiveness, TacticalEffectivenessResponse>()
             .Map(dest => dest.Warnings, src => src.Warnings.Count > 0 ? src.Warnings : null);

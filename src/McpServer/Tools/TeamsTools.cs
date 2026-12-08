@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class TeamsTools
 {
-    [McpServerTool(Name = "get_team")]
+    [McpServerTool(Name = "get_team", ReadOnly = true, OpenWorld = false)]
     [Description("Get a scouting report on any team of the user's league, or of a competition the user plays in this " +
                  "season (European competitions, cups), or on any club in the world found with search_database (by " +
                  "its id: a club result's id, or a person's clubId), read live from the game. Returns, from the team's competitive " +
@@ -36,7 +36,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_formation_analysis")]
+    [McpServerTool(Name = "get_formation_analysis", ReadOnly = true, OpenWorld = false)]
     [Description("Get a team's formation analysis for the season, as the game's Data Hub shows it, read live from " +
                  "the game. Returns two views: 'used' (the team's own shapes) and 'faced' (its opponents' shapes " +
                  "against it). Each view is split into in possession and out of possession. Each shape has its " +
@@ -57,7 +57,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_expected_lineup")]
+    [McpServerTool(Name = "get_expected_lineup", ReadOnly = true, OpenWorld = false)]
     [Description("Get the line-up the game's opposition report expects a team to play next, read live from the " +
                  "game: the shape, the game's one-line note on how the team sets up, and for each of the eleven " +
                  "players their position code, role and duty in possession, and role and duty out of possession " +
@@ -75,7 +75,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_goal_analysis")]
+    [McpServerTool(Name = "get_goal_analysis", ReadOnly = true, OpenWorld = false)]
     [Description("Get a team's goal analysis for the season, as its team report shows it, read live from the game. " +
                  "Returns 'scoring' (its goals) and 'conceding' (goals against it), each counted by period of the " +
                  "match (1-15 ... 90+), by shot location (e.g. SixYardBox, PenaltyBoxNearSpot, OutsideBoxLeftCentral), " +
@@ -96,7 +96,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_opposition_report")]
+    [McpServerTool(Name = "get_opposition_report", ReadOnly = true, OpenWorld = false)]
     [Description("Get a team's opposition report overview and team news, read live from the game. Returns the scout " +
                  "who wrote it, the game's assessment of the next meeting with the user's team, the key player, the " +
                  "strengths and weaknesses (each a topic and the scout's sentence), the injured players with their " +
@@ -116,7 +116,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_expected_tactics")]
+    [McpServerTool(Name = "get_expected_tactics", ReadOnly = true, OpenWorld = false)]
     [Description("Get how the game's opposition report expects a team to play, read live from the game: its tactical " +
                  "style (e.g. 'Control Possession') with the game's description, the team instructions it expects in " +
                  "possession and out of possession (the game's keys, e.g. 'PassingStyleShorter', 'PlayThroughPress', " +
@@ -139,7 +139,7 @@ public static class TeamsTools
         return await response.ReadContentOrError();
     }
 
-    [McpServerTool(Name = "get_data_hub")]
+    [McpServerTool(Name = "get_data_hub", ReadOnly = true, OpenWorld = false)]
     [Description("Get the Data Hub's analysis of a team this season, read live from the game: the analyst's overall " +
                  "view, then General Performance, Team Attacking and Team Defending, each with the game's summary " +
                  "and stats (e.g. goals and xG per game, conceded and xGA per game, shots, pass and tackle " +

@@ -89,10 +89,11 @@ internal static class RecordPaths
         }
 
         // The property of every item at once, then the first whose value reads as the one wanted.
-        var values = await MainThreadDispatcher.RunAcrossFramesAsync(
+        var (complete, values) = await MainThreadDispatcher.RunAcrossFramesAsync(
             () => PropertyRequest.StartAll(items.Select(item => (item, contexts)), [property]),
             requests => requests.All(request => request.IsComplete),
-            requests => requests.Select(request => request.Finish(debug: false)).ToList(),
+            requests => (requests.All(request => request.IsComplete),
+                requests.Select(request => request.Finish(debug: false)).ToList()),
             timeout);
 
         for (var i = 0; i < items.Count; i++)
@@ -103,6 +104,14 @@ internal static class RecordPaths
             {
                 return items[i];
             }
+        }
+
+        // Out of time before every item answered (the game is busy): the item may well be there, so say so rather than
+        // that it isn't, which reads as a wrong id.
+        if (!complete)
+        {
+            throw new InvalidOperationException(
+                $"The game didn't send {property} of every item of '{listPath}' in time, so '{wanted}' wasn't found. Try again.");
         }
 
         throw new ArgumentException($"No item of '{listPath}' has {property} '{wanted}'.");

@@ -6,7 +6,7 @@ namespace McpServer.Tools;
 [McpServerToolType]
 public static class FinancesTools
 {
-    [McpServerTool(Name = "get_finances")]
+    [McpServerTool(Name = "get_finances", ReadOnly = true, OpenWorld = false)]
     [Description("Get the user's club's finances from their running Football Manager 27 save, as its finance screens " +
                  "show them, read live from the game: the bank balance (below zero when overdrawn); what's left of " +
                  "the transfer budget and this season's transfer spending; the wages against the board's budget " +

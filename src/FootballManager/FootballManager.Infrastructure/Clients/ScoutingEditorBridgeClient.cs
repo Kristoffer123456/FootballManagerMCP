@@ -31,6 +31,7 @@ internal sealed class ScoutingEditorBridgeClient(
     private static readonly TimeSpan SettlePoll = TimeSpan.FromMilliseconds(200);
 
     private const int MaxStarSteps = 20;
+    private const int ListsAtOnce = 6;
 
     // What a write needs to know of a player, and shows of him after.
     private static readonly string[] PlayerFlags =
@@ -308,22 +309,27 @@ internal sealed class ScoutingEditorBridgeClient(
     private async Task<Dictionary<int, ScoutedPlayer>> FindInAsync(
         IReadOnlyCollection<int> playerIds, List<(string Path, int? SearchType)> lists, CancellationToken cancellationToken)
     {
-        var reads = lists.Select(list => bridge.GetListAsync<BridgeScoutedPlayerDto>(
-            ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), list.SearchType)
-                .List(list.Path)
-                .WithHumanAndTeam()
-                .Props(PlayerFlags),
-            cancellationToken,
-            gapsExpected: true)).ToList();
+        // A few at a time: a career with many recruitment focuses has three lists each, and each read looks its focus up
+        // in the focus list; dozens at once leave the game too little time per frame and the lookups time out.
+        var reads = new BridgeListDto<BridgeScoutedPlayerDto>[lists.Count];
 
-        await Task.WhenAll(reads);
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, lists.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = ListsAtOnce, CancellationToken = cancellationToken },
+            async (index, token) => reads[index] = await bridge.GetListAsync<BridgeScoutedPlayerDto>(
+                ScoutingBridgeClient.InSearch(BridgeQuery.FromHuman(), lists[index].SearchType)
+                    .List(lists[index].Path)
+                    .WithHumanAndTeam()
+                    .Props(PlayerFlags),
+                token,
+                gapsExpected: true));
 
         var wanted = playerIds.ToHashSet();
         var found = new Dictionary<int, ScoutedPlayer>();
 
         for (var i = 0; i < lists.Count; i++)
         {
-            foreach (var player in (await reads[i]).Items)
+            foreach (var player in reads[i].Items)
             {
                 if (player.Values.Id is { } id && wanted.Contains(id) && !found.ContainsKey(id))
                 {

@@ -22,6 +22,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDatabaseSearchService, DatabaseSearchService>();
         services.AddScoped<ITrialsService, TrialsService>();
         services.AddScoped<ITrainingService, TrainingService>();
+        services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<IContractsService, ContractsService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         return services;
     }
