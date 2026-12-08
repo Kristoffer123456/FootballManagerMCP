@@ -1,5 +1,6 @@
 using FootballManager.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FootballManager.Application;
 
@@ -24,6 +25,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITrainingService, TrainingService>();
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<IContractsService, ContractsService>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ISaveGuard, SaveGuard>();
+        services.AddScoped<IContractActionsService, ContractActionsService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         return services;
     }
