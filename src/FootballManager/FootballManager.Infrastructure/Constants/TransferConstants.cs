@@ -59,6 +59,9 @@ internal static class TransferConstants
     // The director of football's names him: "Bruk Jonssons forslag".
     public static readonly string[] SuggestTerms = ["Foreslå vilkår"];
     public static readonly string[] AcceptDemands = ["Aksepter krav"];
+
+    // Beside "Legg inn bud" once the club has accepted the terms in the panel ("Budet vårt på ... er akseptert").
+    public static readonly string[] WithdrawOffer = ["Trekk tilbake bud"];
     public static readonly Regex UseDirectorSuggestion = new(@"^Bruk .+ forslag$", RegexOptions.CultureInvariant);
 
     // The panel has no button of its own that closes it ("Gå tilbake" at its foot undoes the last change to the terms):

@@ -26,6 +26,13 @@ public class OfferPanel
     /// </summary>
     public bool ShowsClubDemands { get; set; }
 
+    /// <summary>
+    /// Whether the club has accepted the terms it shows already ("Budet vårt på ... er akseptert", with "Trekk tilbake
+    /// bud" beside "Legg inn bud"): an earlier ask for its demands ended in agreement, and the panel reopens with those
+    /// terms, waiting for the offer to be made.
+    /// </summary>
+    public bool ShowsAgreedTerms { get; set; }
+
     /// <summary>The panel's lines of terms: fee, transfer date, instalments, clauses.</summary>
     public List<OfferTerm> Terms { get; set; } = [];
 

@@ -188,6 +188,7 @@ internal sealed class TransferBridgeClient(GameBridge bridge, IScoutingEditorGam
             CanUseDirectorSuggestion = ButtonWhere(elements, TransferConstants.PanelButton,
                 text => TransferConstants.UseDirectorSuggestion.IsMatch(text)) is not null,
             ShowsClubDemands = PanelButton(elements, TransferConstants.AcceptDemands) is not null,
+            ShowsAgreedTerms = PanelButton(elements, TransferConstants.WithdrawOffer) is not null,
             Terms = Terms(elements),
             TransferCost = TextOf(elements, TransferConstants.TransferCost),
             TotalCost = TextOf(elements, TransferConstants.TotalCost),

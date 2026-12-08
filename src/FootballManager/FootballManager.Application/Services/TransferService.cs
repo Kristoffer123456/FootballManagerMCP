@@ -189,6 +189,13 @@ public class TransferService(ITransferGameClient game, ISaveGuard saveGuard) : I
     {
         if (offer.TermsFrom == OfferTerms.ClubDemands && !panel.CanSuggestTerms)
         {
+            if (panel.ShowsAgreedTerms)
+            {
+                offer.Notes.Add("The club already accepted the terms the panel shows (agreed when its demands were asked " +
+                                "for before): these are the terms as it shows them, and applying makes the offer on them.");
+                return Result.Ok(panel);
+            }
+
             if (!panel.ShowsClubDemands)
             {
                 return Refuse<OfferPanel>("terms", "The panel offers no way to ask for the club's demands now: nothing was sent.");

@@ -22,6 +22,7 @@ public class TransferOfferTests
     private long _fee = 680_000;
     private string _panelPlayer = "(Daniel Borges)";
     private bool _canSuggest = true;
+    private bool _agreed;
 
     public TransferOfferTests()
     {
@@ -278,6 +279,24 @@ public class TransferOfferTests
         await _game.Received(1).PressAsync(OfferPanelButton.Close, Arg.Any<CancellationToken>());
     }
 
+    // Seen in FM27 on reopening the panel after the club's demands were asked for: "Budet vårt på ... er akseptert",
+    // with "Legg inn bud" and "Trekk tilbake bud" and neither "Foreslå vilkår" nor "Aksepter krav".
+    [Fact]
+    public async Task Terms_the_club_already_accepted_in_the_panel_are_read_as_they_stand()
+    {
+        _canSuggest = false;
+        _agreed = true;
+        OpenAfterwards();
+
+        var offer = (await _transfers.MakeOfferAsync(Borges, OfferTerms.ClubDemands, null, null, apply: false)).Value;
+
+        Assert.Equal("Kr 27mill", offer.TotalCost);
+        Assert.Contains(offer.Notes, note => note.Contains("already accepted"));
+        await _game.DidNotReceive().PressAsync(OfferPanelButton.SuggestTerms, Arg.Any<CancellationToken>());
+        await _game.Received(1).PressAsync(OfferPanelButton.Close, Arg.Any<CancellationToken>());
+        await _game.DidNotReceiveWithAnyArgs().SendOfferAsync();
+    }
+
     [Fact]
     public async Task A_button_the_game_refuses_closes_the_panel_and_sends_nothing()
     {
@@ -317,7 +336,8 @@ public class TransferOfferTests
             Fee = _fee,
             CanSuggestTerms = _canSuggest,
             CanUseDirectorSuggestion = true,
-            ShowsClubDemands = !_canSuggest,
+            ShowsClubDemands = !_canSuggest && !_agreed,
+            ShowsAgreedTerms = _agreed,
             TotalCost = "Kr 27mill",
             Advice = ["Meu ponto de partida seria R$2.05 MI à vista."],
             Texts = ["Mirassol", _panelPlayer, .. extra]
