@@ -14,6 +14,7 @@ using FootballManager.Api.Responses.Trials;
 using FootballManager.Api.Responses.Staff;
 using FootballManager.Api.Responses.Tactics.Effectiveness;
 using FootballManager.Api.Responses.Training;
+using FootballManager.Api.Responses.Transfers;
 using FootballManager.Domain.Competitions;
 using FootballManager.Domain.Contracts;
 using FootballManager.Domain.Database;
@@ -28,6 +29,7 @@ using FootballManager.Domain.Staff;
 using FootballManager.Domain.Tactics.Effectiveness;
 using FootballManager.Domain.Teams;
 using FootballManager.Domain.Training;
+using FootballManager.Domain.Transfers;
 using Mapster;
 
 namespace FootballManager.Api.Mappings;
@@ -368,6 +370,8 @@ public class MappingConfig
         config.NewConfig<MatchRedCard, MatchRedCardResponse>();
         config.NewConfig<PenaltyShootout, PenaltyShootoutResponse>();
         config.NewConfig<PenaltyKick, PenaltyKickResponse>();
+        config.NewConfig<TransferTargetChange, TransferTargetResponse>()
+            .Map(dest => dest.Notes, src => src.Notes.Count > 0 ? src.Notes : null);
 
         // What didn't happen, or what the game no longer keeps, is left out.
         config.NewConfig<MatchDetail, MatchDetailResponse>()
