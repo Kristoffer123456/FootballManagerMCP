@@ -95,10 +95,13 @@ public class GameAdvanceServiceTests
         Assert.Equal(1, advance.Presses);
     }
 
-    [Fact]
-    public async Task The_other_results_after_a_match_are_pressed_past()
+    [Theory]
+    [InlineData("AroundTheWorld")]
+    [InlineData("Results")]
+    [InlineData("ManagerVacancies")]
+    public async Task The_other_results_after_a_match_are_pressed_past(string screen)
     {
-        _status = Status("AroundTheWorld", "2028-08-20");
+        _status = Status(screen, "2028-08-20");
         PressMovesTo(Status(GameAdvanceService.CanContinue, "2028-08-20"), Status(GameAdvanceService.CanContinue, "2028-08-21"));
 
         var advance = (await _service.AdvanceAsync(1, null, apply: true)).Value;
