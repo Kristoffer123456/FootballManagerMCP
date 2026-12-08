@@ -15,6 +15,9 @@ namespace FootballManager.Api.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 public class ContractsController(IContractsService contractsService, IContractActionsService contractActions) : ControllerBase
 {
+    /// <summary>Whether a release sent through the player's menu has been seen to take in the game.</summary>
+    public const bool ReleaseWritesVerified = false;
+
     /// <summary>
     /// The first team's contracts, read live from the running game: wage, end date and time left, type, agreed
     /// playing time, release clause, number of clauses, whether a renewal offer is out, and the staff's renewal advice.
@@ -43,6 +46,18 @@ public class ContractsController(IContractsService contractsService, IContractAc
         [FromQuery] bool confirmRelease = false,
         CancellationToken cancellationToken = default)
     {
+        // On the test save (Boakye, 17/08/2028) a free release sent through the menu showed no dialog and didn't take:
+        // he was still in the squad two days later, with the release offered again. Until the click the game needs is
+        // known, a release is only planned here; the user lets him go in the game.
+        if (apply && !ReleaseWritesVerified)
+        {
+            return TypedResults.Problem(
+                "Letting a player go isn't applied by the tool yet: on the test save the game didn't take a release sent " +
+                "this way. Nothing was sent. Run the dry run for the terms and ask the user to let him go in the game.",
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Release not applied");
+        }
+
         var result = await contractActions.ReleaseAsync(
             request.PlayerId, request.How, apply, confirmRelease, request.ExpectedConfirmation, cancellationToken);
         return result.ToGetResult<ContractChange, ContractChangeResponse>(change => change.Adapt<ContractChangeResponse>());

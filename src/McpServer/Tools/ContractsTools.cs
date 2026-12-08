@@ -46,7 +46,9 @@ public static class ContractsTools
                  "end his contract by mutual consent (he accepts or refuses), \"EndOfContract\" marks him to leave when " +
                  "his contract ends. Player by FM id from get_squad or get_contracts. By default a dry run: it reads " +
                  "his menu and returns the entry it would pick and the game's confirmation in the game's language (for " +
-                 "a release, its cost in NOK), writing nothing. A release CAN'T BE UNDONE: show the user the player, how " +
+                 "a release, its cost in NOK), writing nothing. FOR NOW ONLY THE DRY RUN WORKS: apply is refused (400, " +
+                 "nothing sent) because the game didn't take a release sent this way on the test save, so show the user " +
+                 "the terms and let them release the player in the game. A release CAN'T BE UNDONE: show the user the player, how " +
                  "and the cost, and apply only once the user has explicitly agreed, with apply=true AND confirmRelease=true " +
                  "AND expectedConfirmation set to the dry run's confirmation, unchanged. Applying refuses (400, nothing " +
                  "sent) when the game's menu now shows another confirmation or none (then the user lets him go in the " +

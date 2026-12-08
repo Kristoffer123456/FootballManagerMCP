@@ -352,17 +352,14 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 {
                     return;
                 }
+            }
 
-                // The game takes a release at once but lists him until its next day: the release drops out of his menu,
-                // where it was right before the pick (test save, 18/11/2026).
-                if (change.Action == PlayerMenuAction.ReleaseOnFreeTransfer
-                    && !(await editor.GetOfferedActionsAsync(change.PlayerId, cancellationToken)).Contains(change.Action))
-                {
-                    change.Confirmed = true;
-                    change.Notes.Add("The game took the release: his menu no longer offers it. The first team lists him until the " +
-                                     "game's next day, when he leaves (get_squad after continuing).");
-                    return;
-                }
+            // A release shows only once the game's next day takes him off the squad. The entry dropping out of his menu
+            // right after the pick isn't proof: on the test save (Boakye, 17/08/2028) it dropped out, came back, and he
+            // was still in the squad two days later. So a release he's still listed after is unknown, not confirmed.
+            if (change.Action == PlayerMenuAction.ReleaseOnFreeTransfer)
+            {
+                change.Confirmed = null;
             }
         }
         catch (Exception exception) when (exception is GameUnavailableException or GameRejectedException)

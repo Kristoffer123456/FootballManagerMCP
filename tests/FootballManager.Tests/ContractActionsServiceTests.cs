@@ -289,7 +289,7 @@ public class ContractActionsServiceTests
     }
 
     [Fact]
-    public async Task A_free_release_with_him_still_in_the_squad_is_not_confirmed()
+    public async Task A_free_release_with_him_still_in_the_squad_is_unknown()
     {
         FreeRelease();
         Dialog(DialogState.Answered, "Liberar Reserva? Isso custará R$120 mil ao clube.");
@@ -297,7 +297,7 @@ public class ContractActionsServiceTests
         var change = (await _service.ReleaseAsync(Reserve, ReleaseKind.Free, apply: true, confirmRelease: true, expectedConfirmation: Cost)).Value;
 
         Assert.True(change.StillInSquad);
-        Assert.False(change.Confirmed);
+        Assert.Null(change.Confirmed);
         Assert.Contains(change.Notes, note => note.Contains("still lists him"));
     }
 
@@ -508,10 +508,10 @@ public class ContractActionsServiceTests
         Assert.Equal(AppliedState.Partial, change.Applied);
     }
 
-    // The game takes a release without showing its dialog: it drops the release (and most entries) from his menu at once
-    // and takes him off the squad only on its next day (Andrey Quintino in the test save, 18/11/2026).
+    // The release dropping out of his menu right after the pick isn't proof: on the test save (Boakye, 17/08/2028) it
+    // dropped out without a dialog, came back, and he was still in the squad two days later.
     [Fact]
-    public async Task A_release_his_menu_no_longer_offers_is_confirmed_while_he_is_still_listed()
+    public async Task A_release_his_menu_drops_without_a_dialog_is_unknown_and_partial()
     {
         _editor.GetOfferedActionsAsync(Reserve, Arg.Any<CancellationToken>())
             .Returns([PlayerMenuAction.ReleaseOnFreeTransfer], [PlayerMenuAction.ReleaseOnFreeTransfer], new HashSet<PlayerMenuAction>());
@@ -522,9 +522,9 @@ public class ContractActionsServiceTests
         var change = (await _service.ReleaseAsync(Reserve, ReleaseKind.Free, apply: true, confirmRelease: true, expectedConfirmation: Cost)).Value;
 
         Assert.True(change.StillInSquad);
-        Assert.True(change.Confirmed);
-        Assert.Equal(AppliedState.Yes, change.Applied);
-        Assert.Contains(change.Notes, note => note.Contains("next day"));
+        Assert.Null(change.Confirmed);
+        Assert.Equal(AppliedState.Partial, change.Applied);
+        Assert.Contains(change.Notes, note => note.Contains("still lists him"));
     }
 
     private void FreeRelease()
