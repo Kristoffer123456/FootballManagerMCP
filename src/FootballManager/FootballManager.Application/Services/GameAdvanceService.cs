@@ -35,9 +35,10 @@ public class GameAdvanceService(IContinueGameClient game, IInboxGameClient inbox
     /// <summary>
     /// Screens of the continue flow that only show what happened, which Continue moves past as the user's click does:
     /// the other results after a match ("AroundTheWorld"), the news front page ("NewsForYou"), the day's matches
-    /// elsewhere ("Fixtures"). A match of the user's own still stops at its team selection.
+    /// elsewhere ("Fixtures"), a competition's table ("CompetitionOverview"). A match of the user's own still stops at its
+    /// team selection.
     /// </summary>
-    public static readonly HashSet<string> PassThrough = ["AroundTheWorld", "NewsForYou", "Fixtures"];
+    public static readonly HashSet<string> PassThrough = ["AroundTheWorld", "NewsForYou", "Fixtures", "CompetitionOverview"];
 
     /// <summary>How long one call goes on: the MCP server waits 3 minutes for an answer.</summary>
     public static readonly TimeSpan TimeBudget = TimeSpan.FromSeconds(140);
