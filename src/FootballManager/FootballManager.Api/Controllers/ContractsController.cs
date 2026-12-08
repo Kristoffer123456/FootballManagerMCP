@@ -33,6 +33,30 @@ public class ContractsController(
     }
 
     /// <summary>
+    /// Presses one of the agent's buttons in a player's contract talks, by its label, at the stage they are at: the
+    /// talks are opened in the game (starting them where none are under way), the button pressed and the panel closed.
+    /// A contract-stage button sends the contract on the table, so it needs expectedWage and expectedLength matching
+    /// those terms. Buttons that end the talks are refused. A dry run unless apply=true.
+    /// </summary>
+    [HttpPost("{playerId:int}/talks/press")]
+    public async Task<Results<Ok<ContractTalksPressResponse>, BadRequest, NotFound, ProblemHttpResult>> PressTalksAsync(
+        int playerId,
+        [FromBody] TalksPressRequest request,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Button))
+        {
+            return TypedResults.Problem("Name the agent's button, as get_contract_talks lists it.",
+                statusCode: StatusCodes.Status400BadRequest, title: "No button");
+        }
+
+        var result = await talksService.PressAsync(
+            playerId, request.Button, apply, request.ExpectedWage, request.ExpectedLength, cancellationToken);
+        return result.ToGetResult<ContractTalksPress, ContractTalksPressResponse>(press => press.Adapt<ContractTalksPressResponse>());
+    }
+
+    /// <summary>
     /// The first team's contracts, read live from the running game: wage, end date and time left, type, agreed
     /// playing time, release clause, number of clauses, whether a renewal offer is out, and the staff's renewal advice.
     /// </summary>

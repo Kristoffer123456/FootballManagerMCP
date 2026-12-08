@@ -175,3 +175,27 @@ public class ContractAddOn
 
     public bool CanBeRemoved { get; set; }
 }
+
+/// <summary>One of the agent's buttons pressed in a player's contract talks, or what pressing it would do (a dry run).</summary>
+public class ContractTalksPress
+{
+    public int PlayerId { get; set; }
+    public required string Name { get; set; }
+
+    /// <summary>The button, as the agent labels it, e.g. "Gjennomfør løfter".</summary>
+    public required string Button { get; set; }
+
+    /// <summary>The stage the button belongs to.</summary>
+    public ContractTalksStage Stage { get; set; }
+
+    /// <summary>The button was pressed in the game; false for a dry run.</summary>
+    public bool Applied { get; set; }
+
+    /// <summary>What the agent said after the press.</summary>
+    public List<string> AgentReply { get; set; } = [];
+
+    /// <summary>The talks as they stand: after the press, or now for a dry run.</summary>
+    public ContractTalks? Talks { get; set; }
+
+    public List<string> Notes { get; set; } = [];
+}

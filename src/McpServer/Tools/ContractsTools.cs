@@ -53,6 +53,39 @@ public static class ContractsTools
         return await response.ReadContentOrError();
     }
 
+    [McpServerTool(Name = "press_contract_talks_button", Destructive = true, OpenWorld = false)]
+    [Description("Press one of the agent's buttons in a player's contract talks with the user's club in their running " +
+                 "Football Manager 27 save, by its label as get_contract_talks lists it at the stage the talks are at " +
+                 "(e.g. \"Gjennomfør løfter\" to agree the promises on the table, \"Forhandle om kontrakt\" to go on to " +
+                 "the contract, \"Sluttfør avtale\" or \"Foreslå vilkår\" to send the contract on the table). With " +
+                 "apply=true the tool opens his talks in the game (starting them where none are under way, as his " +
+                 "menu's contract entry does), presses the button and closes the panel again; the talks stay where the " +
+                 "press leaves them. A contract-stage button sends the contract on the table, so it's pressed only with " +
+                 "expectedWage and expectedLength matching those terms as get_contract_talks shows them. Buttons that " +
+                 "end the talks are refused (the game asks to confirm in a dialog): the user ends them in the game. " +
+                 "Never apply without the user's explicit agreement to this player and these promises or terms, asked " +
+                 "for each press. Without apply it's a dry run: the button found and the talks now. Returns playerId, " +
+                 "name, button, stage, applied, agentReply (what the agent said after), talks (as get_contract_talks " +
+                 "returns them, after the press) and notes. 400 with the reason when the button isn't shown, is greyed " +
+                 "out, ends the talks, or the terms don't match (nothing pressed); 404 when no list the tools read " +
+                 "holds him; 503 when the game isn't running." + Guarded)]
+    public static async Task<string> PressContractTalksButton(
+        IHttpClientFactory httpFactory,
+        [Description("The player's FM id, as get_squad, the scouting tools or search_database list it.")] int playerId,
+        [Description("The agent's button, as get_contract_talks lists it at the current stage.")] string button,
+        [Description("For a contract-stage button: the wage of the terms the user agreed to, exactly as " +
+                     "get_contract_talks shows it (e.g. \"Kr 1 350 000 p/å\").")] string? expectedWage = null,
+        [Description("For a contract-stage button: the length of the terms the user agreed to, exactly as " +
+                     "get_contract_talks shows it (e.g. \"3 år (Sep 2028 - Des 2031)\").")] string? expectedLength = null,
+        [Description("false (default) for a dry run; true presses the button in the game.")] bool apply = false)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/contracts/{playerId}/talks/press?apply={(apply ? "true" : "false")}",
+            new { button, expectedWage, expectedLength });
+        return await response.ReadContentOrError();
+    }
+
     // What an apply returns, the same for the three contract tools.
     private const string Outcome =
         "applied is No (dry run), Yes, or Partial: the entry was picked (or may have been) but the game's dialog wasn't " +

@@ -72,4 +72,14 @@ internal static class ContractTalksConstants
     public const string AddOnCanBeRemoved = "AddOnCanBeRemoved";
 
     public static readonly string[] AddOnProperties = [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved];
+
+    // The talks in the game: the panel the menu's contract entry ("Innled kontraktsforhandlinger") opens with its news
+    // action 7, the agent's buttons (SIButton#StandardButton, labelled by an SIText within) in its SpeakTo container.
+    // Opened through /newsaction on 09/12/2026 for Sævar Atli Magnússon: "Sluttfør avtale" and "Avlys forhandlinger"
+    // showed there, as his record's SpeakTo lists them.
+    public const string PanelName = "ContractNegotiationTool";
+    public const string Panel = "Panel#" + PanelName;
+    public const int PanelNewsAction = 7;
+    public const string AgentContainer = "TemplateContainer#SpeakToContainer";
+    public const string ClosePanelEndpoint = "/closepanel";
 }

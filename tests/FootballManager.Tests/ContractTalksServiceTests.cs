@@ -1,8 +1,10 @@
+using FluentResults;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Saves;
 using NSubstitute;
 
 namespace FootballManager.Tests;
@@ -12,13 +14,18 @@ public class ContractTalksServiceTests
     private const int Saevar = 39053304;
 
     private readonly IContractTalksGameClient _game = Substitute.For<IContractTalksGameClient>();
+    private readonly ISaveGuard _saveGuard = Substitute.For<ISaveGuard>();
     private readonly ContractTalksService _service;
     private ContractTalks _talks = Talks();
 
     public ContractTalksServiceTests()
     {
         _game.ReadAsync(Saevar, Arg.Any<CancellationToken>()).Returns(_ => _talks);
-        _service = new ContractTalksService(_game);
+        _game.OpenAsync(Saevar, Arg.Any<CancellationToken>()).Returns(true);
+        _game.PressAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _saveGuard.PrepareWriteAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Ok(new SaveClearance { SaveName = "MCPFM investigation", IsTestSave = true }));
+        _service = new ContractTalksService(_game, _saveGuard);
     }
 
     [Fact]
@@ -98,6 +105,122 @@ public class ContractTalksServiceTests
         Assert.True(result.HasError<GameUnavailableError>());
     }
 
+    [Fact]
+    public async Task A_button_the_agent_does_not_show_is_refused_naming_those_he_does()
+    {
+        var result = await _service.PressAsync(Saevar, "Sluttfør avtale", apply: true);
+
+        var error = Assert.Single(result.Errors.OfType<ValidationError>());
+        Assert.Contains("'Gjennomfør løfter'", Assert.Single(error.ErrorMessages), StringComparison.Ordinal);
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_greyed_out_button_is_refused()
+    {
+        _talks.PromisesAgent!.Actions[1].Enabled = false;
+
+        var result = await _service.PressAsync(Saevar, "Gjennomfør løfter", apply: true);
+
+        Assert.True(result.HasError<ValidationError>());
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_button_that_ends_the_talks_is_refused()
+    {
+        var result = await _service.PressAsync(Saevar, "avlys forhandlinger", apply: true);
+
+        Assert.Contains("ends the talks", Assert.Single(result.Errors.OfType<ValidationError>()).ErrorMessages.Single(),
+            StringComparison.Ordinal);
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_dry_run_presses_nothing_and_says_opening_starts_the_talks()
+    {
+        var press = (await _service.PressAsync(Saevar, "gjennomfør løfter", apply: false)).Value;
+
+        Assert.Equal(("Gjennomfør løfter", ContractTalksStage.Promises, false), (press.Button, press.Stage, press.Applied));
+        Assert.Contains(press.Notes, note => note.Contains("opening them starts them", StringComparison.Ordinal));
+        await _saveGuard.DidNotReceiveWithAnyArgs().PrepareWriteAsync(default);
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_press_opens_the_talks_presses_closes_and_gives_the_agents_reply()
+    {
+        var after = Talks();
+        after.PromisesAgent!.Lines.Add(new ContractTalksLine { FromManager = true, Text = "Gjennomfør løfter" });
+        after.PromisesAgent.Lines.Add(new ContractTalksLine { Text = "Tiden er inne for å ta for oss detaljene." });
+        _game.PressAsync("Gjennomfør løfter", Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _talks = after;
+            return true;
+        });
+
+        var press = (await _service.PressAsync(Saevar, "Gjennomfør løfter", apply: true)).Value;
+
+        Assert.True(press.Applied);
+        Assert.Equal(["Tiden er inne for å ta for oss detaljene."], press.AgentReply);
+        Assert.Same(after, press.Talks);
+        Received.InOrder(() =>
+        {
+            _saveGuard.PrepareWriteAsync(Arg.Any<CancellationToken>());
+            _game.OpenAsync(Saevar, Arg.Any<CancellationToken>());
+            _game.PressAsync("Gjennomfør løfter", Arg.Any<CancellationToken>());
+            _game.CloseAsync(Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Talks_that_do_not_show_are_closed_again_with_nothing_pressed()
+    {
+        _game.OpenAsync(Saevar, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _service.PressAsync(Saevar, "Gjennomfør løfter", apply: true);
+
+        Assert.True(result.HasError<GameUnavailableError>());
+        await _game.DidNotReceiveWithAnyArgs().PressAsync(default!);
+        await _game.Received(1).CloseAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_save_the_guard_refuses_is_not_touched()
+    {
+        _saveGuard.PrepareWriteAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Fail<SaveClearance>(new SaveRefusedError("Real save.")));
+
+        var result = await _service.PressAsync(Saevar, "Gjennomfør løfter", apply: true);
+
+        Assert.True(result.HasError<SaveRefusedError>());
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_contract_button_needs_the_terms_the_user_agreed_to()
+    {
+        _talks.PromisesAgreed = true;
+
+        var result = await _service.PressAsync(Saevar, "Sluttfør avtale", apply: true, "Kr 1 300 000 p/å", "3 år (Sep 2028 - Des 2031)");
+
+        Assert.Contains("Kr\u00A01\u00A0350\u00A0000 p/å", Assert.Single(result.Errors.OfType<ValidationError>()).ErrorMessages.Single(),
+            StringComparison.Ordinal);
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_contract_button_is_pressed_on_the_terms_written_with_plain_spaces()
+    {
+        _talks.PromisesAgreed = true;
+
+        var press = (await _service.PressAsync(
+            Saevar, "Sluttfør avtale", apply: true, "Kr 1 350 000 p/å", "3 år (sep 2028 - des 2031)")).Value;
+
+        Assert.True(press.Applied);
+        await _game.Received(1).PressAsync("Sluttfør avtale", Arg.Any<CancellationToken>());
+    }
+
     private static ContractTalks Talks()
     {
         return new ContractTalks
@@ -109,9 +232,23 @@ public class ContractTalksServiceTests
             Willing = true,
             PromisesAgent = new ContractTalksAgent
             {
-                Lines = [new ContractTalksLine { Text = "Min klient trenger følgende innledende garantier ..." }]
+                Lines = [new ContractTalksLine { Text = "Min klient trenger følgende innledende garantier ..." }],
+                Actions =
+                [
+                    new ContractTalksAction { Title = "Avlys forhandlinger", Enabled = true, EndsTalks = true },
+                    new ContractTalksAction { Title = "Gjennomfør løfter", Enabled = true, Recommended = true }
+                ]
             },
-            ContractAgent = new ContractTalksAgent { Lines = [new ContractTalksLine { Text = "Her er min klients åpningskrav:" }] }
+            ContractAgent = new ContractTalksAgent
+            {
+                Lines = [new ContractTalksLine { Text = "Her er min klients åpningskrav:" }],
+                Actions =
+                [
+                    new ContractTalksAction { Title = "Avlys forhandlinger", Enabled = true, EndsTalks = true },
+                    new ContractTalksAction { Title = "Sluttfør avtale", Enabled = true, Recommended = true }
+                ]
+            },
+            Terms = new ContractTerms { Wage = "Kr\u00A01\u00A0350\u00A0000 p/å", Length = "3 år (Sep 2028 - Des 2031)" }
         };
     }
 }

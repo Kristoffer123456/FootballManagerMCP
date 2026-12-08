@@ -140,7 +140,7 @@ public class ContractTalksBridgeClientTests
     {
         var game = new QueuedHandler([Player], [PromiseRows]);
 
-        Assert.Null(await new ContractTalksBridgeClient(Bridge(game), new Places(null)).ReadAsync(Saevar));
+        Assert.Null(await new ContractTalksBridgeClient(Bridge(game), new Places(null), Substitute.For<Application.Interfaces.IScoutingEditorGameClient>()).ReadAsync(Saevar));
         Assert.Equal((0, 0), (game.RecordReads, game.ListReads));
     }
 
@@ -151,13 +151,13 @@ public class ContractTalksBridgeClientTests
         var game = new QueuedHandler([Player, pending], [PromiseRows]);
 
         await Assert.ThrowsAsync<Application.Exceptions.GameUnavailableException>(
-            () => new ContractTalksBridgeClient(Bridge(game), new Places(Place())).ReadAsync(Saevar));
+            () => new ContractTalksBridgeClient(Bridge(game), new Places(Place()), Substitute.For<Application.Interfaces.IScoutingEditorGameClient>()).ReadAsync(Saevar));
     }
 
     private static Task<Domain.Contracts.ContractTalks?> Read()
     {
         var game = new QueuedHandler([Player, Promises, Contract], [PromiseRows, AddOns]);
-        return new ContractTalksBridgeClient(Bridge(game), new Places(Place())).ReadAsync(Saevar);
+        return new ContractTalksBridgeClient(Bridge(game), new Places(Place()), Substitute.For<Application.Interfaces.IScoutingEditorGameClient>()).ReadAsync(Saevar);
     }
 
     private static PlayerPlace Place()
