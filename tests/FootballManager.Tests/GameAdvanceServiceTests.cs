@@ -96,6 +96,18 @@ public class GameAdvanceServiceTests
     }
 
     [Fact]
+    public async Task The_other_results_after_a_match_are_pressed_past()
+    {
+        _status = Status("AroundTheWorld", "2028-08-20");
+        PressMovesTo(Status(GameAdvanceService.CanContinue, "2028-08-20"), Status(GameAdvanceService.CanContinue, "2028-08-21"));
+
+        var advance = (await _service.AdvanceAsync(1, null, apply: true)).Value;
+
+        Assert.Equal(AdvanceStop.DaysPassed, advance.StoppedBecause);
+        Assert.Equal(2, advance.Presses);
+    }
+
+    [Fact]
     public async Task Unread_messages_needing_no_answer_are_opened_and_the_game_goes_on()
     {
         _messages.Add(Message(1, "Fysiske tester"));

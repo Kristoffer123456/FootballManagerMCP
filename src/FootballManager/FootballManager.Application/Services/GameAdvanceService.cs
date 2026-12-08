@@ -32,6 +32,12 @@ public class GameAdvanceService(IContinueGameClient game, IInboxGameClient inbox
     public const string Messages = "Messages";
     public const string Processing = "Processing";
 
+    /// <summary>
+    /// Screens of the continue flow that only show what happened, which Continue moves past as the user's click does:
+    /// the other results after a match ("AroundTheWorld").
+    /// </summary>
+    public static readonly HashSet<string> PassThrough = ["AroundTheWorld"];
+
     /// <summary>How long one call goes on: the MCP server waits 3 minutes for an answer.</summary>
     public static readonly TimeSpan TimeBudget = TimeSpan.FromSeconds(140);
 
@@ -131,6 +137,7 @@ public class GameAdvanceService(IContinueGameClient game, IInboxGameClient inbox
             switch (status.State)
             {
                 case CanContinue:
+                case { } state when PassThrough.Contains(state):
                     status = await game.PressAsync(cancellationToken);
                     advance.Presses++;
                     break;
@@ -267,6 +274,7 @@ public class GameAdvanceService(IContinueGameClient game, IInboxGameClient inbox
         var now = start.State switch
         {
             CanContinue => "Continue can be pressed now.",
+            { } state when PassThrough.Contains(state) => $"The game shows {state}, which Continue moves past.",
             Messages => "The game waits on unread messages: those needing no answer are opened first.",
             Processing => "The game is processing now.",
             _ => $"Continue's state is {start.State ?? "unknown"}: the game wants the user first (e.g. a match day), so " +
