@@ -12,8 +12,8 @@ public static class ScoutingTools
                  "the game: how many players the scouting centre recommends (and how many highly), reports still being " +
                  "written, how many players the shortlists hold and how many the club's scouting knows; the user's " +
                  "shortlists (name, size, the default one, the one the shortlist screen shows, which get_scouted_players " +
-                 "reads); the season's scouting budget " +
-                 "with what's been spent this season and this month, what's left and the share spent (in pounds " +
+                 "reads); the scouting budget as the scouting screen shows it " +
+                 "with what's been spent this season and this month (the budget isn't a season total: don't subtract; in pounds " +
                  "sterling, the unit the game keeps money in, whatever currency its screens show); the club's scouts with " +
                  "their judging player ability and potential (1-20); and every recruitment focus (the standing briefs " +
                  "the scouts work to) with its id, name, status, the areas and scouts covering it, who created it and " +
@@ -207,8 +207,8 @@ public static class ScoutingTools
                  "one of the user's scouting lists (get_scouted_players: the recommendations, the shortlist, a focus's " +
                  "players, the player search's results), or have been found with search_database. By default a dry run that returns the menu entry it would pick, " +
                  "in the game's language; " +
-                 "call again with apply=true once the user has agreed. The dry run also gives the scouting budget (spent " +
-                 "and left this season) and the game's own confirmation message: scouting has no price up front, it " +
+                 "call again with apply=true once the user has agreed. The dry run also gives the scouting budget " +
+                 "and what's been spent and the game's own confirmation message: scouting has no price up front, it " +
                  "costs travel, accommodation and expenses as the scout works, more for each match watched, and the " +
                  "message says so and whether the player is within the scouting network. Show the user both before " +
                  "applying. When the game words its message as a warning (confirmationIsWarning), applying is refused. " +
@@ -242,8 +242,8 @@ public static class ScoutingTools
                  "scout. Players already being scouted are skipped, as are those the game won't offer (each skip comes with " +
                  "its reason). The team can be any of the user's league or competitions (get_team), or any club found with " +
                  "search_database (its id, or a person's clubId). By default a dry run that lists the players and the " +
-                 "menu entry it would pick, in the game's language, with the scouting budget (spent and left this season, " +
-                 "in pounds) and the game's own confirmation message about costs: scouting has no price up front, each " +
+                 "menu entry it would pick, in the game's language, with the scouting budget and what's been spent " +
+                 "(in pounds) and the game's own confirmation message about costs: scouting has no price up front, each " +
                  "assignment costs travel, accommodation and expenses as the scout works, more for each match watched. " +
                  "Show the user how many players it covers, the budget and the message, and ask. To apply, call again " +
                  "with apply=true and expectedPlayers set to the dry run's count: if the plan has changed since, nothing " +
