@@ -76,6 +76,11 @@
       <HintPath>$(BepInExDir)\interop\SI.Marshalling.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- PanelManager.Close's overloads name AssetReferenceT, so closing a panel needs it to compile. -->
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(BepInExDir)\interop\Unity.Addressables.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- Without the game and BepInEx every reference above is missing: one clear error instead of a wall of them. -->

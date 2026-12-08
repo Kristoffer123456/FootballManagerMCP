@@ -21,8 +21,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
     // Endpoints that change the game, or what it runs; and those of them whose dryRun=true only describes the change
     // (/set has no dry run: it always writes).
-    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction"];
-    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction"];
+    private static readonly HashSet<string> WritePaths = ["/set", "/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction", "/closepanel"];
+    private static readonly HashSet<string> DryRunPaths = ["/event", "/native", "/move", "/pick", "/load", "/quit", "/continue", "/click", "/newsaction", "/contextaction", "/closepanel"];
     private const string WriteHeader = "X-MCPFM-Write";
 
     private readonly HttpListener _listener = new();
@@ -200,6 +200,8 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
         "/native" => Json(() => SendNativeEventAsync(query)),
         "/newsaction" => Json(() => OpenNewsActionAsync(query)),
         "/contextaction" => Json(() => ContextActionAsync(query)),
+        "/panels" => Text(() => Writes.GamePanels.ToJson(Writes.GamePanels.Describe()), "application/json; charset=utf-8"),
+        "/closepanel" => Json(() => ClosePanelAsync(query)),
         "/move" => Json(() => MoveAsync(query)),
         "/pick" => Json(() => PickAsync(query)),
         "/events" => Text(() => Events(query), "application/json; charset=utf-8"),
@@ -265,6 +267,22 @@ internal sealed class BridgeServer(int port, string investigationSave, ManualLog
 
         var actionId = ParseOptionalInt(query["action"]) ?? throw new ArgumentException("Give action=<NewsAction id>, e.g. 6 to make an offer.");
         return await NewsActionPanel.OpenAsync(GetQuery(query), actionId, ParseOptionalInt(query["card"]) ?? -1, Fields(query), send, timeout);
+    }
+
+    // Closes a panel the way the game does: name=<panel element name>, as /panels shows it, or none for every panel
+    // the bridge opened. A dry run names what would be closed. Not refused during a match: closing only undoes.
+    private static async Task<string> ClosePanelAsync(NameValueCollection query)
+    {
+        var name = NullIfEmpty(query["name"]);
+
+        if (query["dryRun"] == "true")
+        {
+            return await MainThreadDispatcher.RunAsync(() => Writes.GamePanels.ToJson(
+                Writes.GamePanels.Describe().Where(panel => name is null ? panel.OpenedByBridge : panel.Name == name)));
+        }
+
+        WriteGuard.EnsureConfirmed(query["confirm"] == "true");
+        return await MainThreadDispatcher.RunAsync(() => Writes.GamePanels.ToJson(Writes.GamePanels.Close(name)));
     }
 
     private static async Task<string> ContextActionAsync(NameValueCollection query)
