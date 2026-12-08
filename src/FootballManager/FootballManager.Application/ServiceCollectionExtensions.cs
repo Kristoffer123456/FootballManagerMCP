@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITrainingService, TrainingService>();
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<IContractsService, ContractsService>();
+        services.AddScoped<ITransferActivityService, TransferActivityService>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ISaveGuard, SaveGuard>();
         services.AddScoped<IContractActionsService, ContractActionsService>();
