@@ -1,5 +1,6 @@
 using System.Globalization;
 using FootballManager.Domain.Competitions;
+using FootballManager.Domain.Contracts;
 using FootballManager.Domain.Database;
 using FootballManager.Domain.Finances;
 using FootballManager.Domain.Matches;
@@ -14,6 +15,7 @@ using FootballManager.Domain.Training;
 using FootballManager.Infrastructure.Constants;
 using FootballManager.Infrastructure.Dtos;
 using FootballManager.Infrastructure.Dtos.Competitions;
+using FootballManager.Infrastructure.Dtos.Contracts;
 using FootballManager.Infrastructure.Dtos.Database;
 using FootballManager.Infrastructure.Dtos.Finances;
 using FootballManager.Infrastructure.Dtos.Matches;
@@ -71,6 +73,7 @@ public class MappingConfig
         RegisterMatches(config);
         RegisterScouting(config);
         RegisterStaff(config);
+        RegisterContracts(config);
         RegisterMessages(config);
         RegisterDatabase(config);
         RegisterTraining(config);
@@ -890,6 +893,36 @@ public class MappingConfig
     {
         return Text(text) is { } value
             ? string.Join(' ', value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            : null;
+    }
+
+    // The first team's contracts list. Money is the game's text in the screens' currency; a release clause of 0 is none.
+    private static void RegisterContracts(TypeAdapterConfig config)
+    {
+        config.NewConfig<BridgeContractRowDto, SquadPlayerContract>()
+            .Map(dest => dest.PlayerId, src => src.Id ?? 0)
+            .Map(dest => dest.Name, src => src.Name ?? string.Empty)
+            .Map(dest => dest.Wage, src => src.Wage == null ? null : Text(src.Wage.DisplayValue))
+            .Map(dest => dest.EndDate, src => ContractEnd(src.HasEndDate, src.EndDate))
+            .Map(dest => dest.TimeRemaining, src => Text(src.TimeRemaining))
+            .Map(dest => dest.Type, src => src.Type == null ? null : Text(src.Type.DisplayValue))
+            .Map(dest => dest.AgreedPlayingTime, src => src.AgreedPlayingTime == null ? null : Text(src.AgreedPlayingTime.DisplayValue))
+            .Map(dest => dest.ReleaseClause,
+                src => src.ReleaseClause != null && src.ReleaseClause.SortValue > 0 ? Text(src.ReleaseClause.DisplayValue) : null)
+            .Map(dest => dest.ClausesCount, src => src.ClausesCount ?? 0)
+            .Map(dest => dest.HasRenewalOffer, src => src.HasRenewalOffer ?? false)
+            .Map(dest => dest.StaffAdvice, src => Text(src.StaffAdvice));
+    }
+
+    private static DateOnly? ContractEnd(bool? hasEndDate, string? date)
+    {
+        if (hasEndDate != true || IsBlankDate(date))
+        {
+            return null;
+        }
+
+        return DateOnly.TryParseExact(date, MatchConstants.DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
             : null;
     }
 
