@@ -12,4 +12,11 @@ public class TransferActivityReadout
     public string? OutgoingValue { get; set; }
 
     public List<TransferActivityPlayer> Players { get; set; } = [];
+
+    /// <summary>
+    /// The user's club as the game names it, to tell an offer's direction by its buying and selling club: the screen's
+    /// lists alone can't be trusted for it (FM27 27.1.1 listed the user's own bid in the outgoing list too). Null when
+    /// unread.
+    /// </summary>
+    public string? UserClub { get; set; }
 }

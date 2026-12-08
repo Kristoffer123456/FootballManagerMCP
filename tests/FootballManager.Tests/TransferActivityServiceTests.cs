@@ -60,6 +60,29 @@ public class TransferActivityServiceTests
         Assert.Equal(("Palmeiras", "Empréstimo", true), (outgoing.Club, outgoing.Type, outgoing.RequiresResponse));
     }
 
+    // As FM27 27.1.1 listed the user's bid for Espen Aalberg: once in each list, the fee marked up.
+    [Fact]
+    public async Task A_bid_the_screen_lists_both_ways_comes_out_once_as_incoming_with_its_fee_as_plain_text()
+    {
+        var bid = new TransferActivityOffer
+        {
+            BuyingClub = "Brann", SellingClub = "KFUM Oslo", Type = "Overgang", Fee = "<b>Kr 4mill</b>", Status = "Tilbud sendt"
+        };
+        Readout(new TransferActivityReadout
+        {
+            UserClub = "Brann",
+            Players =
+            [
+                Player(7, "Espen Aalberg", TransferDirection.In, bid),
+                Player(7, "Espen Aalberg", TransferDirection.Out, bid)
+            ]
+        });
+
+        var negotiation = Assert.Single((await _activity.GetTransferActivityAsync()).Value.Negotiations);
+
+        Assert.Equal((TransferDirection.In, "KFUM Oslo", "Kr 4mill"), (negotiation.Direction, negotiation.Club, negotiation.Fee));
+    }
+
     [Fact]
     public async Task Offers_awaiting_the_users_answer_come_first()
     {

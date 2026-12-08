@@ -1,6 +1,7 @@
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Transfers;
 using FootballManager.Infrastructure.Constants;
+using FootballManager.Infrastructure.Dtos.Status;
 using FootballManager.Infrastructure.Dtos.Transfers;
 using Mapster;
 
@@ -17,11 +18,13 @@ internal sealed class TransferActivityBridgeClient(GameBridge bridge) : ITransfe
             cancellationToken);
         var incoming = PlayersAsync(TransferActivityConstants.PlayersIn, TransferDirection.In, cancellationToken);
         var outgoing = PlayersAsync(TransferActivityConstants.PlayersOut, TransferDirection.Out, cancellationToken);
+        var club = bridge.GetRecordAsync<BridgeManagerClubDto>(BridgeQuery.FromHuman().Props([PreparationConstants.ClubName]), cancellationToken);
 
-        await Task.WhenAll(summary, incoming, outgoing);
+        await Task.WhenAll(summary, incoming, outgoing, club);
 
         var readout = (await summary).Values.Adapt<TransferActivityReadout>();
         readout.Players = [.. await incoming, .. await outgoing];
+        readout.UserClub = (await club).Values.Club;
         return readout;
     }
 
