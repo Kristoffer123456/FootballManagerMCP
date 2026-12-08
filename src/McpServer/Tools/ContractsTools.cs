@@ -46,16 +46,17 @@ public static class ContractsTools
                  "end his contract by mutual consent (he accepts or refuses), \"EndOfContract\" marks him to leave when " +
                  "his contract ends. Player by FM id from get_squad or get_contracts. By default a dry run: it reads " +
                  "his menu and returns the entry it would pick and the game's confirmation in the game's language (for " +
-                 "a release, its cost in NOK), writing nothing. FOR NOW ONLY THE DRY RUN WORKS: apply is refused (400, " +
-                 "nothing sent) because the game didn't take a release sent this way on the test save, so show the user " +
-                 "the terms and let them release the player in the game. A release CAN'T BE UNDONE: show the user the player, how " +
-                 "and the cost, and apply only once the user has explicitly agreed, with apply=true AND confirmRelease=true " +
-                 "AND expectedConfirmation set to the dry run's confirmation, unchanged. Applying refuses (400, nothing " +
-                 "sent) when the game's menu now shows another confirmation or none (then the user lets him go in the " +
-                 "game). It checks the menu entry again, picks it as a click does and answers \"Yes\" only to a dialog " +
-                 "whose text is that confirmation or holds the whole of it (dialogText has its text); refused while " +
-                 "another dialog is open. " + Outcome + " stillInSquad says whether the first team still lists him " +
-                 "afterwards. Fails with a clear error when the game's menu doesn't offer that for him now. Refused while " +
+                 "a release, its cost in NOK), writing nothing. Only how=Free can be applied so far (Mutual and " +
+                 "EndOfContract are refused with 400, nothing sent: let the user do those in the game). A release CAN'T " +
+                 "BE UNDONE: show the user the player, how and the cost, and apply only once the user has explicitly " +
+                 "agreed, with apply=true AND confirmRelease=true AND expectedConfirmation set to the dry run's " +
+                 "confirmation, unchanged. Applying refuses (400, nothing sent) when the game's menu now shows another " +
+                 "confirmation or none, or while a dialog is open. It checks the menu entry again and sends it as the " +
+                 "game does once its own confirmation is answered \"Yes\" (so no dialog shows). " + Outcome + " The game " +
+                 "decides a release at its next day's processing, so right after it he is still in the squad " +
+                 "(stillInSquad true, confirmed null): never send it again. The board can block letting a valued player " +
+                 "go (the inbox then says the board blocked it and he stays); after continuing, check get_inbox and " +
+                 "get_squad. Fails with a clear error when the game's menu doesn't offer that for him now. Refused while " +
                  "a match is being played." + Guarded)]
     public static async Task<string> ReleasePlayer(
         IHttpClientFactory httpFactory,
@@ -81,8 +82,8 @@ public static class ContractsTools
                  "spiller\"); case and accents on a, e, o don't matter, but write ø and æ as they are. By default a dry " +
                  "run: it returns his current status, every status the menu offers him (choices; his own is greyed out) " +
                  "and the game's confirmation, writing nothing. Lowering a promised status can upset him: show the user " +
-                 "first. Apply with apply=true: it picks the status as a click does and answers \"Yes\" only to a dialog " +
-                 "that holds the menu's confirmation (with none, the dialog is left for the user: applied Partial); " +
+                 "first. Apply with apply=true: it sends the status as the game does once its own confirmation is answered " +
+                 "\"Yes\" (the user agreeing to the dry run's confirmation is that answer; no dialog shows); " +
                  "agreedPlayingTimeAfter is read back from his contract. " + Outcome + " Fails with the menu's statuses " +
                  "when none matches, and when he already has that status. Refused while a match is being played." + Guarded)]
     public static async Task<string> SetSquadStatus(
@@ -100,8 +101,8 @@ public static class ContractsTools
     [Description("Hand the renewal of one of the user's own players' contracts to the director of football, through his " +
                  "menu in the running game: the DoF then negotiates it. By default a dry run: it returns the menu entry " +
                  "it would pick and the game's confirmation, writing nothing. Apply with apply=true once the user agrees: " +
-                 "it picks the entry as a click does and answers \"Yes\" only to a dialog that holds the menu's " +
-                 "confirmation (with none, the dialog is left for the user: applied Partial). " + Outcome + " Fails with a " +
+                 "it sends the entry as the game does once its own confirmation is answered \"Yes\" (no dialog " +
+                 "shows); the director of football reports on the talks in the inbox later. " + Outcome + " Fails with a " +
                  "clear error when the game's menu doesn't offer it for him now (e.g. already handed over). Refused " +
                  "while a match is being played." + Guarded)]
     public static async Task<string> HandRenewalToDof(

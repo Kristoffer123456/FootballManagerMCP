@@ -497,13 +497,14 @@ internal sealed class ScoutingEditorBridgeClient(
                 $"(\"{confirmation}\"). Nothing was sent; show the user the new terms and run the dry run again.");
         }
 
+        // Sent as the game sends it: a recorded release by hand (test save, 18/08/2028) showed the game's screen asking its
+        // confirmation itself, then, on "Yes", sending EventFmxDoAction (44) on the menu with the entry's ActionData as it
+        // stands in the menu. Sent this way, the game shows no dialog: the confirmation was the user's, in the dry run.
         try
         {
             await bridge.WriteAsync<JsonElement>(
-                OnAction(player, actionId).ToWrite(ScoutingConstants.ContextActionEndpoint,
-                    ("action", actionId.ToString(CultureInfo.InvariantCulture)),
-                    ("eventId", ScoutingConstants.DoActionEventId.ToString(CultureInfo.InvariantCulture)),
-                    ("field", $"Data:{payload}")),
+                OnAction(player, actionId).ToWrite("/native",
+                    ("event", ScoutingConstants.DoActionEvent), ("field", $"Data:{payload}"), ("template", "none")),
                 cancellationToken);
         }
         catch (GameUnavailableException exception)

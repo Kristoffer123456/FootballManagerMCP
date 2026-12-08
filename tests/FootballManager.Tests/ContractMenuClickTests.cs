@@ -34,7 +34,13 @@ public class ContractMenuClickTests
 
         await Client(plugin).ClickMenuEntryAsync(Reserve, PlayerMenuAction.SetPlayingTime, [0, 1], Rotation);
 
-        Assert.Contains("eventId=44", Uri.UnescapeDataString(Assert.Single(plugin.Writes).Query));
+        var write = Assert.Single(plugin.Writes);
+        var query = Uri.UnescapeDataString(write.Query);
+
+        // As the game's own screen sends it once "Yes" is pressed: EventFmxDoAction with the entry's ActionData.
+        Assert.Equal("/native", write.AbsolutePath);
+        Assert.Contains("event=EventFmxDoAction", query);
+        Assert.Contains("field=Data:@Items[0].ChildList.1.RowData.ActionData", query);
     }
 
     [Fact]

@@ -508,10 +508,11 @@ public class ContractActionsServiceTests
         Assert.Equal(AppliedState.Partial, change.Applied);
     }
 
-    // The release dropping out of his menu right after the pick isn't proof: on the test save (Boakye, 17/08/2028) it
-    // dropped out without a dialog, came back, and he was still in the squad two days later.
+    // Sent as the game sends it once its own dialog is answered, a release shows no dialog, and the game decides it at
+    // its next day's processing: on the test save Remmem (18/08/2028) was gone the next day, Boakye's blocked by the board.
+    // Right after the send he is still listed: applied, but not yet confirmed, and the note says not to send it again.
     [Fact]
-    public async Task A_release_his_menu_drops_without_a_dialog_is_unknown_and_partial()
+    public async Task A_release_sent_without_a_dialog_is_applied_and_unconfirmed_while_he_is_still_listed()
     {
         _editor.GetOfferedActionsAsync(Reserve, Arg.Any<CancellationToken>())
             .Returns([PlayerMenuAction.ReleaseOnFreeTransfer], [PlayerMenuAction.ReleaseOnFreeTransfer], new HashSet<PlayerMenuAction>());
@@ -523,8 +524,8 @@ public class ContractActionsServiceTests
 
         Assert.True(change.StillInSquad);
         Assert.Null(change.Confirmed);
-        Assert.Equal(AppliedState.Partial, change.Applied);
-        Assert.Contains(change.Notes, note => note.Contains("still lists him"));
+        Assert.Equal(AppliedState.Yes, change.Applied);
+        Assert.Contains(change.Notes, note => note.Contains("Don't send it again") && note.Contains("board"));
     }
 
     private void FreeRelease()

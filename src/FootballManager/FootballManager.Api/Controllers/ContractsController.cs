@@ -15,8 +15,8 @@ namespace FootballManager.Api.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 public class ContractsController(IContractsService contractsService, IContractActionsService contractActions) : ControllerBase
 {
-    /// <summary>Whether a release sent through the player's menu has been seen to take in the game.</summary>
-    public const bool ReleaseWritesVerified = false;
+    /// <summary>The one way of letting a player go that has been seen to take in the game.</summary>
+    public const ReleaseKind VerifiedRelease = ReleaseKind.Free;
 
     /// <summary>
     /// The first team's contracts, read live from the running game: wage, end date and time left, type, agreed
@@ -46,14 +46,13 @@ public class ContractsController(IContractsService contractsService, IContractAc
         [FromQuery] bool confirmRelease = false,
         CancellationToken cancellationToken = default)
     {
-        // On the test save (Boakye, 17/08/2028) a free release sent through the menu showed no dialog and didn't take:
-        // he was still in the squad two days later, with the release offered again. Until the click the game needs is
-        // known, a release is only planned here; the user lets him go in the game.
-        if (apply && !ReleaseWritesVerified)
+        // Only a free release has been seen to take in the game (test save, Remmem, 18/08/2028: gone the next day). The
+        // other two ways run the same send but haven't been tried, so they are only planned here for now.
+        if (apply && request.How is { } how && how != VerifiedRelease)
         {
             return TypedResults.Problem(
-                "Letting a player go isn't applied by the tool yet: on the test save the game didn't take a release sent " +
-                "this way. Nothing was sent. Run the dry run for the terms and ask the user to let him go in the game.",
+                $"Only how=Free is applied by the tool so far; '{request.How}' hasn't been tried in the game yet. Nothing " +
+                "was sent. Run the dry run for the terms and ask the user to do it in the game.",
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Release not applied");
         }

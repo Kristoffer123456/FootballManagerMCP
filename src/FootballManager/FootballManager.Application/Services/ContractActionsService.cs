@@ -169,8 +169,8 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 change.Notes.Add(!string.IsNullOrWhiteSpace(entry.Confirmation)
                     ? IsRelease(action)
                         ? "Show the user the game's confirmation (its cost) first. To apply, send it back unchanged as expectedConfirmation: " +
-                          "the release is sent only while the menu still shows it, and \"Yes\" is answered only to a dialog that holds it."
-                        : "Show the user the game's confirmation first: applying answers \"Yes\" only to a dialog that holds it."
+                          "the release is sent only while the menu still shows it, as the game sends it once its own dialog is answered \"Yes\"."
+                        : "Show the user the game's confirmation first: applying sends it as the game does once that is answered \"Yes\", so the user agreeing here is the answer."
                     : IsRelease(action)
                         ? "The game's menu states no confirmation (no cost) for it, so its dialog can't be told from another one: " +
                           "the tool can't apply it. Ask the user to do it in the game (get_contracts shows his wage and time left)."
@@ -239,16 +239,19 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
         // that, whether it took isn't known (Confirmed null), which mustn't read as applied.
         var readBackDecides = change.Action == PlayerMenuAction.DofContractRenewal;
 
+        // The entry is sent as the game's screen sends it once its own dialog was answered "Yes", so the game shows no
+        // dialog after it (recorded release by hand, test save 18/08/2028): none shown is the pick taken as sent.
         change.Applied = change.Confirmed == true || (!readBackDecides && change.Confirmed != false && change.Menu == MenuWrite.Written && change.Dialog switch
         {
             DialogState.Answered => true,
-            DialogState.NotShown => string.IsNullOrWhiteSpace(confirmation),
+            DialogState.NotShown => true,
             _ => false
         })
             ? AppliedState.Yes
             : AppliedState.Partial;
 
-        if (change.Applied == AppliedState.Partial)
+        // No dialog is what a send shows now: a partial one without a dialog is left to the read back's own note.
+        if (change.Applied == AppliedState.Partial && change.Dialog != DialogState.NotShown)
         {
             change.Notes.Add(change.Dialog switch
             {
@@ -262,8 +265,6 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                     "The game's dialog couldn't be read, so it wasn't answered. Ask the user to check the game for an open dialog.",
                 DialogState.Unknown =>
                     "\"Yes\" was sent to the game's dialog but it didn't close, or the game didn't answer. Ask the user to check the game.",
-                DialogState.NotShown =>
-                    "The game showed no confirmation dialog though the menu stated one. Ask the user to check the game.",
                 _ => "The game didn't answer the pick and the read back doesn't show the change. Check the game before sending it again."
             });
         }
@@ -354,9 +355,9 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 }
             }
 
-            // A release shows only once the game's next day takes him off the squad. The entry dropping out of his menu
-            // right after the pick isn't proof: on the test save (Boakye, 17/08/2028) it dropped out, came back, and he
-            // was still in the squad two days later. So a release he's still listed after is unknown, not confirmed.
+            // A release shows only once the game's next day takes him off the squad, and the board can still block it:
+            // on the test save Boakye's release (17/08/2028) was blocked as he was too valuable, and he stayed, while
+            // Remmem's (18/08/2028) went through overnight. So a release he's still listed after is unknown, not refused.
             if (change.Action == PlayerMenuAction.ReleaseOnFreeTransfer)
             {
                 change.Confirmed = null;
@@ -373,7 +374,9 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
             ? change.Confirmed == false
                 ? $"His contract shows '{change.AgreedPlayingTimeAfter}', not '{picked}': check get_contracts before sending it again."
                 : "The game didn't read back his status: check get_contracts before sending it again."
-            : "The first team still lists him: the game may let him go at its next day's processing. Check get_squad after continuing.");
+            : "The release was sent; the game decides it at its next day's processing, so the first team still lists him " +
+              "for now. The board can block letting a player it values go: then the inbox (get_inbox) says so and he " +
+              "stays. Don't send it again; after continuing, check get_inbox and get_squad.");
     }
 
     private async Task<SquadPlayerContract?> ContractOfAsync(int playerId, CancellationToken cancellationToken)
