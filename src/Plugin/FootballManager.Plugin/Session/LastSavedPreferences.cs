@@ -39,11 +39,11 @@ internal static class LastSavedPreferences
 
         var naming = files.FirstOrDefault(file => File.ReadAllText(file).Contains($"{investigationSave}.fm\"", StringComparison.OrdinalIgnoreCase));
 
+        // The user loaded the copy themselves last: "load most recent" already opens it, so loading it again changes
+        // nothing there and there's nothing of theirs to keep (keeping these would only bring the copy back on quit).
         if (naming is not null)
         {
-            throw new ArgumentException(
-                $"The game's most recent save is already the investigation save ({Relative(naming)}), so the user's own can't be kept. "
-                + "The user needs to load their own save once first.");
+            return [];
         }
 
         foreach (var file in files)
