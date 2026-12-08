@@ -74,9 +74,9 @@ public class PlayerExitServiceTests
     }
 
     [Theory]
-    [InlineData("Overgangsstatus", "Sett på overgangslisten", true)]
+    [InlineData("Overgangsstatus", "Transferlistet", true)]
     [InlineData("Situação de transferência", "Na lista de transferências", true)]
-    [InlineData("Overgangsstatus", "Ingen status", false)]
+    [InlineData("Overgangsstatus", "Ingen status definert", false)]
     public async Task A_transfer_status_is_read_back_by_its_labels_in_norwegian_or_portuguese(string top, string leaf, bool listed)
     {
         Player(1);

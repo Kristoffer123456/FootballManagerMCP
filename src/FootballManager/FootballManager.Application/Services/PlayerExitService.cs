@@ -358,17 +358,17 @@ public class PlayerExitService(IScoutingEditorGameClient editor, ISaveGuard save
     // Portuguese (seen in the viniciuscffreitas fork): "Situação de transferência" > "Na lista de transferências" /
     // "Sem situação definida"; "Situação de empréstimo" > "Disponível para empréstimo" / "Sem situação definida" /
     // "Indisponível para empréstimo". English as the fork had it.
-    // Norwegian bokmål: GUESSES, not yet seen in the user's game (FM27, Norwegian): "Overgangsstatus" > "Sett på
-    // overgangslisten" / "Overgangsliste" / "Ingen status"; "Lånestatus" / "Utlånsstatus" > "Tilgjengelig for utlån" /
-    // "Utlånsliste" / "Ingen status" / "Ikke tilgjengelig". Check them against a dry run's choices and correct them here.
+    // Norwegian bokmål, as FM27 27.1.1 shows them (Nana Boakye's dry run, 08/12/2026): "Overgangsstatus" >
+    // "Transferlistet" / "Ingen status definert"; "Utlånsstatus" > "Tilgjengelig for lån" / "Ingen status definert" /
+    // "Ikke tilgjengelig for lån".
     private static readonly string[] TransferStatusMenus = ["Situação de transferência", "Transfer status", "Overgangsstatus"];
-    private static readonly string[] LoanStatusMenus = ["Situação de empréstimo", "Loan status", "Lånestatus", "Utlånsstatus"];
-    private static readonly string[] Listed = ["Na lista", "Transfer list", "Sett på overgangslist", "Overgangslist", "På overgangslist"];
-    private static readonly string[] NotListed = ["Sem situação", "No status", "Not listed", "Ingen status", "Ikke på", "Ikke listet"];
+    private static readonly string[] LoanStatusMenus = ["Situação de empréstimo", "Loan status", "Utlånsstatus"];
+    private static readonly string[] Listed = ["Na lista", "Transfer list", "Transferlistet"];
+    private static readonly string[] NotListed = ["Sem situação", "No status", "Not listed", "Ingen status"];
     private static readonly string[] LoanListed =
-        ["Disponível", "Loan list", "Available", "Tilgjengelig for", "Utlånslist", "Lånelist", "Sett på utlånslist", "Sett på lånelist"];
+        ["Disponível", "Loan list", "Available", "Tilgjengelig for lån"];
     private static readonly string[] NotLoanListed =
-        ["Sem situação", "Indisponível", "No status", "Unavailable", "Not listed", "Ingen status", "Ikke tilgjengelig", "Utilgjengelig"];
+        ["Sem situação", "Indisponível", "No status", "Unavailable", "Not listed", "Ingen status", "Ikke tilgjengelig for lån"];
 
     // A loan status off the loan list: "no status" and "unavailable for loan" look the same in his menu.
     private static bool CantTellApart(PlayerExitAction action, List<string> labels)
