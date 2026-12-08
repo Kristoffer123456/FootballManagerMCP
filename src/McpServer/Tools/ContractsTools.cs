@@ -56,7 +56,9 @@ public static class ContractsTools
                  "decides a release at its next day's processing, so right after it he is still in the squad " +
                  "(stillInSquad true, confirmed null): never send it again. The board can block letting a valued player " +
                  "go (the inbox then says the board blocked it and he stays); after continuing, check get_inbox and " +
-                 "get_squad. Fails with a clear error when the game's menu doesn't offer that for him now. Refused while " +
+                 "get_squad. boardBlock: the board's earlier refusal to let him go, from the inbox (date and text; null " +
+                 "when there is none). When set, a new release will likely be blocked again: show the user before " +
+                 "asking to send it. Fails with a clear error when the game's menu doesn't offer that for him now. Refused while " +
                  "a match is being played." + Guarded)]
     public static async Task<string> ReleasePlayer(
         IHttpClientFactory httpFactory,

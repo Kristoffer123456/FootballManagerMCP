@@ -52,5 +52,11 @@ public class ContractChange
     /// </summary>
     public bool? Confirmed { get; set; }
 
+    /// <summary>
+    /// For a release: the board's latest refusal to let him go, as the inbox has it ("2028-08-19: Styret i Brann har
+    /// blokkert frigivelsen av ..."), or null when the inbox has none. The board decides a release overnight.
+    /// </summary>
+    public string? BoardBlock { get; set; }
+
     public List<string> Notes { get; set; } = [];
 }

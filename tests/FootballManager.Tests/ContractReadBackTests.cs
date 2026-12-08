@@ -4,6 +4,7 @@ using FluentResults;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Messages;
 using FootballManager.Domain.Saves;
 using FootballManager.Domain.Scouting;
 using FootballManager.Infrastructure.Clients;
@@ -22,6 +23,7 @@ public class ContractReadBackTests
 
     private readonly IScoutingEditorGameClient _editor = Substitute.For<IScoutingEditorGameClient>();
     private readonly ISaveGuard _saveGuard = Substitute.For<ISaveGuard>();
+    private readonly IInboxGameClient _inbox = Substitute.For<IInboxGameClient>();
 
     static ContractReadBackTests()
     {
@@ -83,7 +85,9 @@ public class ContractReadBackTests
         var plugin = new SquadPlugin(squadAnswers);
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(plugin) { BaseAddress = new Uri("http://localhost:5121") });
         var contracts = new ContractsBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance));
-        return new ContractActionsService(_editor, contracts, _saveGuard);
+        _inbox.GetInboxAsync(Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new Inbox());
+        return new ContractActionsService(_editor, contracts, _saveGuard, _inbox);
     }
 
     private static string Squad(string playingTime)

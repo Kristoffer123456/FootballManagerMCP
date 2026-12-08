@@ -5,6 +5,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Messages;
 using FootballManager.Domain.Saves;
 using FootballManager.Domain.Scouting;
 
@@ -13,7 +14,8 @@ namespace FootballManager.Application.Services;
 // Contract changes go through the player's own menu: the game builds it for him and offers only what fits his contract
 // now, each entry with the confirmation it would show (for a release, its cost). A dry run reads the menu and says what
 // would be picked; apply clears the save, picks the entry as a click does and answers the game's Yes/No dialog.
-public class ContractActionsService(IScoutingEditorGameClient editor, IContractsGameClient contracts, ISaveGuard saveGuard)
+public class ContractActionsService(
+    IScoutingEditorGameClient editor, IContractsGameClient contracts, ISaveGuard saveGuard, IInboxGameClient inbox)
     : IContractActionsService
 {
     private readonly record struct MenuLeaf(List<int> Path, List<string> Labels, MenuEntry Entry, bool IsDisabled);
@@ -163,6 +165,11 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 AgreedPlayingTime = current?.AgreedPlayingTime,
                 Choices = action == PlayerMenuAction.SetPlayingTime ? leaves.Select(each => each.Entry.Label).ToList() : []
             };
+
+            if (IsRelease(action))
+            {
+                await CheckBoardAsync(change, cancellationToken);
+            }
 
             if (!apply)
             {
@@ -375,8 +382,47 @@ public class ContractActionsService(IScoutingEditorGameClient editor, IContracts
                 ? $"His contract shows '{change.AgreedPlayingTimeAfter}', not '{picked}': check get_contracts before sending it again."
                 : "The game didn't read back his status: check get_contracts before sending it again."
             : "The release was sent; the game decides it at its next day's processing, so the first team still lists him " +
-              "for now. The board can block letting a player it values go: then the inbox (get_inbox) says so and he " +
-              "stays. Don't send it again; after continuing, check get_inbox and get_squad.");
+              "for now. The board can block letting a player it values go: then the inbox (get_inbox) says so, the next " +
+              "dry run shows it as boardBlock, and he stays. Don't send it again; after continuing, check get_inbox and get_squad.");
+    }
+
+    // How the board's refusal reads in the inbox: "Styret i Brann har blokkert frigivelsen av Oskar Stensby. Han blir
+    // vurdert som for verdifull ..." (Norwegian, test save 19/08/2028). The English wording is a guess, not yet seen.
+    // The message names him but carries no reference to him, so it is told by its words and his full name.
+    public static readonly string[] BoardBlockWords = ["blokkert frigivelsen", "blocked the release"];
+
+    // How far back in the inbox a refusal is looked for: the newest messages, which is where a recent one is.
+    public const int BoardBlockLookback = 100;
+
+    // The board decides a release only once the game moves on, so a refusal is in the inbox by the next time the
+    // release is planned, not right after it is sent. A failed read leaves it unknown and only adds a note.
+    private async Task CheckBoardAsync(ContractChange change, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var page = await inbox.GetInboxAsync(false, 0, BoardBlockLookback, false, cancellationToken);
+            var refusal = page.Messages.FirstOrDefault(message => IsBoardBlock(message, change.PlayerName));
+
+            if (refusal is null)
+            {
+                return;
+            }
+
+            change.BoardBlock = $"{refusal.Date}: {refusal.Body ?? refusal.Title}";
+            change.Notes.Add($"The board has already blocked letting {change.PlayerName} go ({refusal.Date}): \"{refusal.Body ?? refusal.Title}\" " +
+                             "A new release will likely be blocked too. Show the user this before asking to send it.");
+        }
+        catch (GameUnavailableException exception)
+        {
+            change.Notes.Add($"The inbox couldn't be read to look for the board blocking his release ({exception.Message}).");
+        }
+    }
+
+    private static bool IsBoardBlock(InboxMessage message, string playerName)
+    {
+        var text = $"{message.Title}\n{message.Body}";
+        return text.Contains(playerName, StringComparison.OrdinalIgnoreCase)
+               && BoardBlockWords.Any(words => text.Contains(words, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<SquadPlayerContract?> ContractOfAsync(int playerId, CancellationToken cancellationToken)

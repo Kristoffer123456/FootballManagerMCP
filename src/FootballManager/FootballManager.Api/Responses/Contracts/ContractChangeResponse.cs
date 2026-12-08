@@ -31,5 +31,9 @@ public class ContractChangeResponse
     /// <summary>Null when the read back can't tell: serialized as null rather than left out.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool? Confirmed { get; set; }
+
+    /// <summary>For a release: the board's latest refusal to let him go, from the inbox; null when there is none.</summary>
+    public string? BoardBlock { get; set; }
+
     public List<string> Notes { get; set; } = [];
 }

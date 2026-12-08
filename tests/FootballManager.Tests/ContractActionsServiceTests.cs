@@ -4,6 +4,7 @@ using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Messages;
 using FootballManager.Domain.Saves;
 using FootballManager.Domain.Scouting;
 using NSubstitute;
@@ -18,6 +19,7 @@ public class ContractActionsServiceTests
     private readonly IScoutingEditorGameClient _editor = Substitute.For<IScoutingEditorGameClient>();
     private readonly IContractsGameClient _contracts = Substitute.For<IContractsGameClient>();
     private readonly ISaveGuard _saveGuard = Substitute.For<ISaveGuard>();
+    private readonly IInboxGameClient _inbox = Substitute.For<IInboxGameClient>();
     private readonly ContractActionsService _service;
 
     public ContractActionsServiceTests()
@@ -28,7 +30,9 @@ public class ContractActionsServiceTests
             .Returns([new SquadPlayerContract { PlayerId = Reserve, Name = "Reserva", AgreedPlayingTime = "Reserva" }]);
         _saveGuard.PrepareWriteAsync(Arg.Any<CancellationToken>())
             .Returns(Result.Ok(new SaveClearance { SaveName = "MCPFM investigation", IsTestSave = true }));
-        _service = new ContractActionsService(_editor, _contracts, _saveGuard);
+        _inbox.GetInboxAsync(Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new Inbox());
+        _service = new ContractActionsService(_editor, _contracts, _saveGuard, _inbox);
     }
 
     [Fact]
@@ -526,6 +530,60 @@ public class ContractActionsServiceTests
         Assert.Null(change.Confirmed);
         Assert.Equal(AppliedState.Yes, change.Applied);
         Assert.Contains(change.Notes, note => note.Contains("Don't send it again") && note.Contains("board"));
+    }
+
+    // The board's refusal, as the inbox had it on the test save (Stensby, 19/08/2028), shows in the next dry run.
+    [Fact]
+    public async Task A_release_the_board_blocked_before_is_reported_in_the_dry_run()
+    {
+        FreeRelease();
+        Inbox(new InboxMessage
+        {
+            Date = "2028-08-19",
+            Title = "Styret blokkerer Reservas overgang",
+            Body = "Styret i Brann har blokkert frigivelsen av Reserva. Han blir vurdert som for verdifull til å kunne slippes på fri transfer."
+        });
+
+        var change = (await _service.ReleaseAsync(Reserve, ReleaseKind.Free, apply: false, confirmRelease: false)).Value;
+
+        Assert.StartsWith("2028-08-19: Styret i Brann har blokkert frigivelsen av Reserva.", change.BoardBlock);
+        Assert.Contains(change.Notes, note => note.Contains("already blocked"));
+    }
+
+    [Fact]
+    public async Task Another_players_board_block_isnt_his()
+    {
+        FreeRelease();
+        Inbox(new InboxMessage
+        {
+            Date = "2028-08-19",
+            Title = "Styret blokkerer Stensbys overgang",
+            Body = "Styret i Brann har blokkert frigivelsen av Oskar Stensby."
+        });
+
+        var change = (await _service.ReleaseAsync(Reserve, ReleaseKind.Free, apply: false, confirmRelease: false)).Value;
+
+        Assert.Null(change.BoardBlock);
+    }
+
+    [Fact]
+    public async Task An_inbox_that_cant_be_read_only_adds_a_note()
+    {
+        FreeRelease();
+        _inbox.GetInboxAsync(Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns<Inbox>(_ => throw new GameUnavailableException("no answer"));
+
+        var result = await _service.ReleaseAsync(Reserve, ReleaseKind.Free, apply: false, confirmRelease: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.BoardBlock);
+        Assert.Contains(result.Value.Notes, note => note.Contains("inbox couldn't be read"));
+    }
+
+    private void Inbox(params InboxMessage[] messages)
+    {
+        _inbox.GetInboxAsync(Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new Inbox { Total = messages.Length, Messages = [.. messages] });
     }
 
     private void FreeRelease()
