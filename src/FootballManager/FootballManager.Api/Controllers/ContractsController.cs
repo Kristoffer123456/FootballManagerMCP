@@ -13,10 +13,24 @@ namespace FootballManager.Api.Controllers;
 [ApiController]
 [ApiVersion(Versions.V1)]
 [Route("api/v{version:apiVersion}/[controller]")]
-public class ContractsController(IContractsService contractsService, IContractActionsService contractActions) : ControllerBase
+public class ContractsController(
+    IContractsService contractsService, IContractActionsService contractActions, IContractTalksService talksService) : ControllerBase
 {
     /// <summary>The one way of letting a player go that has been seen to take in the game.</summary>
     public const ReleaseKind VerifiedRelease = ReleaseKind.Free;
+
+    /// <summary>
+    /// A player's contract talks with the user's club, read live without opening them: where they stand, the promises
+    /// he wants, the contract terms, what his agent says and the buttons the agent gives. Read only.
+    /// </summary>
+    [HttpGet("{playerId:int}/talks")]
+    public async Task<Results<Ok<ContractTalksResponse>, BadRequest, NotFound, ProblemHttpResult>> GetTalksAsync(
+        int playerId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await talksService.GetAsync(playerId, cancellationToken);
+        return result.ToGetResult<ContractTalks, ContractTalksResponse>(talks => talks.Adapt<ContractTalksResponse>());
+    }
 
     /// <summary>
     /// The first team's contracts, read live from the running game: wage, end date and time left, type, agreed

@@ -27,6 +27,32 @@ public static class ContractsTools
         return await response.ReadContentOrError();
     }
 
+    [McpServerTool(Name = "get_contract_talks", ReadOnly = true, OpenWorld = false)]
+    [Description("A player's contract talks with the user's club in their running Football Manager 27 save, read live " +
+                 "on the player without opening the talks. Read only: nothing opens or changes. Works for the club's " +
+                 "own players (renewals) and players of other clubs the scouting tools, a squad or search_database " +
+                 "listed (FM id). Where no talks are under way the game shows what his agent would open with (a note " +
+                 "says so). Returns: playerId, name, stage (Unwilling: he won't talk now, see willingness; Promises: " +
+                 "the promises he wants agreed before the contract; Contract: the contract terms), requiresPromises, " +
+                 "promisesAgreed, willing, willingness (the game's text on it), promisesAgent and contractAgent (each " +
+                 "stage's agent: lines, the talk so far, fromManager marking the manager's own; actions, his buttons: " +
+                 "title, enabled, recommended, endsTalks, confirmation; patience 0-100), playingTime (the playing time " +
+                 "the promises set), promises (name, value, requiresValue, notes, canBeRemoved, options), " +
+                 "promisesCanAdd, terms (wage, length and lengthOptions, loyaltyBonus, agentFee, addOns: the bonuses " +
+                 "and clauses in it with name, value, condition, canBeRemoved; annualValue, wageBudgetImpact, " +
+                 "wageRank, yearlyWageRise, remainingWageBudget, averageWageForPlayingTime, keyInformation: the game's " +
+                 "summary of the deal; bonusesCanAdd and clausesCanAdd, \"group: entry\" where grouped) and notes. Texts " +
+                 "and money as the game shows them. 404 when no list the tools read holds him; 503 when the game isn't " +
+                 "running or no save is loaded.")]
+    public static async Task<string> GetContractTalks(
+        IHttpClientFactory httpFactory,
+        [Description("The player's FM id, as get_squad, the scouting tools or search_database list it.")] int playerId)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.GetAsync($"/api/v1/contracts/{playerId}/talks");
+        return await response.ReadContentOrError();
+    }
+
     // What an apply returns, the same for the three contract tools.
     private const string Outcome =
         "applied is No (dry run), Yes, or Partial: the entry was picked (or may have been) but the game's dialog wasn't " +

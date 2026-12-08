@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITransferActivityGameClient, TransferActivityBridgeClient>();
         services.AddScoped<ITransferGameClient, TransferBridgeClient>();
         services.AddScoped<IPlayerTransferStatusGameClient, PlayerTransferStatusBridgeClient>();
+        services.AddScoped<IContractTalksGameClient, ContractTalksBridgeClient>();
         services.AddScoped<GameDialogs>();
         services.AddScoped<ISaveSessionGameClient, SaveSessionBridgeClient>();
         services.AddSingleton<ISaveFiles, LocalSaveFiles>();

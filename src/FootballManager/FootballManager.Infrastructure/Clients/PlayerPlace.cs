@@ -29,6 +29,12 @@ internal sealed record PlayerPlace(
         return On(FromRoot()).Base(Path);
     }
 
+    /// <summary>A record of his, e.g. his contract talks: the path goes through him from his root.</summary>
+    public BridgeQuery ReadAt(string property)
+    {
+        return On(FromRoot()).Base($"{Path}.{property}");
+    }
+
     /// <summary>A list of his, e.g. the clubs after him: the list path goes through him from his root.</summary>
     public BridgeQuery ReadList(string property)
     {

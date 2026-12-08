@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContractsService, ContractsService>();
         services.AddScoped<ITransferActivityService, TransferActivityService>();
         services.AddScoped<IPlayerTransferStatusService, PlayerTransferStatusService>();
+        services.AddScoped<IContractTalksService, ContractTalksService>();
         services.AddScoped<ITransferTargetService, TransferTargetService>();
         services.AddScoped<ITransferService, TransferService>();
         services.TryAddSingleton(TimeProvider.System);
