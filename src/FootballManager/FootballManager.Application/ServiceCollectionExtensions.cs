@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContractActionsService, ContractActionsService>();
         services.AddScoped<ICompetitionsService, CompetitionsService>();
         services.AddScoped<IPlayerExitService, PlayerExitService>();
+        services.AddScoped<IStaffEditingService, StaffEditingService>();
         return services;
     }
 }
