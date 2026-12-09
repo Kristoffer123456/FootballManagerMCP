@@ -67,6 +67,41 @@ public sealed class SaveGuardTests : IDisposable
     }
 
     [Fact]
+    public async Task Another_save_is_copied_by_its_own_name_when_other_saves_are_allowed()
+    {
+        _settings.AllowOtherSaves = true;
+        File.WriteAllText(Path.Combine(_settings.GamesFolder, "Someone Else - Palmeiras.fm"), "other career");
+        Loaded("Someone Else - Palmeiras", "Palmeiras", new DateOnly(2026, 3, 10));
+
+        var clearance = (await _guard.PrepareWriteAsync()).Value;
+
+        Assert.Equal("Someone Else - Palmeiras-20261117-1430-jogo-2026-03-10.fm", Path.GetFileName(clearance.Backup));
+        Assert.Equal("other career", File.ReadAllText(clearance.Backup!));
+    }
+
+    [Fact]
+    public async Task Another_save_is_still_held_to_the_released_version()
+    {
+        _settings.AllowOtherSaves = true;
+        File.WriteAllText(Path.Combine(_settings.GamesFolder, "Someone Else - Palmeiras.fm"), "other career");
+        Loaded("Someone Else - Palmeiras", "Palmeiras", new DateOnly(2026, 3, 10));
+        Version("27.0.2.9999999");
+
+        Assert.Contains("read-only", Refusal(await _guard.PrepareWriteAsync()));
+        Assert.Empty(Backups());
+    }
+
+    [Fact]
+    public async Task Another_save_with_no_file_found_is_refused()
+    {
+        _settings.AllowOtherSaves = true;
+        Loaded("Nowhere - Palmeiras", "Palmeiras", new DateOnly(2026, 3, 10));
+
+        Assert.Contains("Nowhere - Palmeiras.fm", Refusal(await _guard.PrepareWriteAsync()));
+        Assert.Empty(Backups());
+    }
+
+    [Fact]
     public async Task The_real_save_running_another_club_is_refused()
     {
         Loaded(RealSave, "Corinthians", new DateOnly(2026, 3, 10));

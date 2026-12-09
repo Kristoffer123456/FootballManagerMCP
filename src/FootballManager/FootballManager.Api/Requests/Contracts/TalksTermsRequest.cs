@@ -3,7 +3,10 @@ namespace FootballManager.Api.Requests.Contracts;
 /// <summary>The terms the user wants in the contract on the table; those left out stay as they are.</summary>
 public class TalksTermsRequest
 {
-    /// <summary>A wage per year, in the user's currency (e.g. 340000 for Kr 340 000 p/å).</summary>
+    /// <summary>
+    /// A wage in the user's currency, for the period the save shows wages in (e.g. 340000 for "Kr 340 000 p/å", a year;
+    /// 6500 for "£6,500 p/w", a week).
+    /// </summary>
     public long? Wage { get; set; }
 
     /// <summary>One of the lengths get_contract_talks lists, whole or by its start, e.g. "3 år".</summary>

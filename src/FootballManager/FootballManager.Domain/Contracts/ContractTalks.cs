@@ -229,7 +229,8 @@ public class ContractCashTerm
     public long Value { get; set; }
 
     /// <summary>
-    /// The term in the user's currency, as the talks show it (a wage per year). Where the game writes it out that is
+    /// The term in the user's currency, as the talks show it (a wage for the period the save shows wages in, a year
+    /// or a week). Where the game writes it out that is
     /// the amount it shows: one a preset gave can stand apart from the amount its steps reckon with (Kr 745 000 shown,
     /// Kr 740 000 to the steps).
     /// </summary>
@@ -266,7 +267,7 @@ public class ContractCashPreset
 /// <summary>The terms the user wants in the contract on the table; those left out stay as they are.</summary>
 public class ContractTermsRequest
 {
-    /// <summary>A wage per year, in the user's currency.</summary>
+    /// <summary>A wage in the user's currency, for the period the save shows wages in.</summary>
     public long? Wage { get; set; }
 
     /// <summary>One of the lengths the talks offer, e.g. "3 år" or "3 år (Sep 2028 - Des 2031)".</summary>

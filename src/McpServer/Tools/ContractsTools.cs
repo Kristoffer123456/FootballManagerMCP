@@ -90,7 +90,7 @@ public static class ContractsTools
     [McpServerTool(Name = "set_contract_talks_terms", Destructive = false, OpenWorld = false)]
     [Description("Change the contract on the table in a player's contract talks with the user's club in their running " +
                  "Football Manager 27 save, once the talks are under way at the contract stage (get_contract_talks shows " +
-                 "stage Contract): the wage per year, the length (one get_contract_talks lists), the loyalty bonus and " +
+                 "stage Contract): the wage (for the period the save shows wages in), the length (one get_contract_talks lists), the loyalty bonus and " +
                  "the agent fee, and the bonuses and clauses (addOns: added from those get_contract_talks lists as " +
                  "bonusesCanAdd and clausesCanAdd, removed, or their amount or condition changed); terms left out stay " +
                  "as they are. With apply=true the tool changes them in the game as the talks' editors do, without " +
@@ -111,7 +111,8 @@ public static class ContractsTools
     public static async Task<string> SetContractTalksTerms(
         IHttpClientFactory httpFactory,
         [Description("The player's FM id, as get_squad, the scouting tools or search_database list it.")] int playerId,
-        [Description("The wage per year in the save's currency, as a whole number (e.g. 340000 for Kr 340 000 p/å).")]
+        [Description("The wage in the save's currency and for the period its wages show, as get_contract_talks shows " +
+                     "it, as a whole number (e.g. 340000 for \"Kr 340 000 p/å\", a year; 6500 for \"£6,500 p/w\", a week).")]
         long? wage = null,
         [Description("One of the lengths get_contract_talks lists, whole or by its start (e.g. \"3 år\").")]
         string? length = null,

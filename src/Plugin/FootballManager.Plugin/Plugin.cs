@@ -9,9 +9,10 @@ public sealed class Plugin : BasePlugin
 {
     public const string Id = "mcpfm.bridge";
     public const string Name = "MCPFM Bridge";
-    public const string Version = "0.13.1";
+    public const string Version = "0.14.0";
 
     private BridgeServer? _server;
+    private ApiLauncher? _api;
 
     public override void Load()
     {
@@ -20,15 +21,28 @@ public sealed class Plugin : BasePlugin
             "The only save /load opens and the only loaded save /quit closes: a copy of a career in the games folder, named "
             + "without .fm, for an AI to investigate on its own. The user's own saves are never opened or closed.").Value;
 
+        var apiCommand = Config.Bind("Api", "StartCommand", "",
+            "Starts the MCPFM API with the game when set, e.g. dotnet; empty leaves starting it to you.").Value;
+        var apiArguments = Config.Bind("Api", "StartArguments", "",
+            "The command's arguments, e.g. run --no-build --project \"C:\\...\\FootballManager.Api\".").Value;
+        var apiDirectory = Config.Bind("Api", "WorkingDirectory", "", "Where the command runs; empty for the game's own folder.").Value;
+        var apiPort = Config.Bind("Api", "Port", 5120,
+            "The API's port: when something already listens on it, the API isn't started.").Value;
+
         RestoreLastSavedPreferences();
         AddComponent<MainThreadDispatcher>();
 
         _server = new BridgeServer(port, investigationSave, Log);
         _server.Start();
+
+        _api = new ApiLauncher(apiCommand, apiArguments, apiDirectory, apiPort,
+            Path.Combine(Paths.BepInExRootPath, "MCPFM-api.log"), Log);
+        _api.Start();
     }
 
     public override bool Unload()
     {
+        _api?.Dispose();
         _server?.Dispose();
         return true;
     }

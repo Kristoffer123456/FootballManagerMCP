@@ -316,8 +316,8 @@ internal sealed partial class ContractTalksBridgeClient(GameBridge bridge, IPlay
             .ToList();
     }
 
-    // The amount a money term shows when it is written out in full ("Kr 745 000 p/å", "Kr 0"); null when it is shortened
-    // ("Kr 1,2 mill.", "€1.5M") or holds more than one number. A preset can leave what the game shows apart from the
+    // The amount a money term shows when it is written out in full ("Kr 745 000 p/å", "£6,500 p/w", "€1.250", "Kr 0");
+    // null when it is shortened ("Kr 1,2 mill.", "€1.5M") or holds more than one number ("£1.25", a decimal). A preset can leave what the game shows apart from the
     // amount its steps reckon with, and the shown one is what the contract holds to the user.
     internal static long? ShownAmount(string? shown)
     {
@@ -330,10 +330,12 @@ internal sealed partial class ContractTalksBridgeClient(GameBridge bridge, IPlay
         return numbers.Count == 1 && long.TryParse(DigitsOnly().Replace(numbers[0].Value, ""), out var amount) ? amount : null;
     }
 
-    [GeneratedRegex(@"\d[.,]\d|\d\s*(?:k|m|bn|mill|mrd)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\d\s*(?:k|m|bn|mill|mrd|mil|mi)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ShortenedAmount();
 
-    [GeneratedRegex(@"\d{1,3}(?:[ \u00A0\u202F]\d{3})*|\d+")]
+    // Thousands set apart by a space (a no-break one in Norwegian), a comma (English) or a point (German), never more
+    // than three digits after one.
+    [GeneratedRegex(@"\d{1,3}(?:[ \u00A0\u202F,.]\d{3})+(?!\d)|\d+")]
     private static partial Regex WrittenAmount();
 
     [GeneratedRegex(@"\D")]

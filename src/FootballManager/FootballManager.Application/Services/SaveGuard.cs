@@ -13,8 +13,9 @@ public interface ISaveGuard
 {
     /// <summary>
     /// Call before every write a tool applies to the game, and write nothing when it fails. Checks that the open save is
-    /// the real one configured (name, club, a game date) or the test save, and that the game's version is the released
-    /// one; then copies the real save to the backup folder and rotates the older copies. The test save passes without
+    /// the real one configured (name, club, a game date), another save when the settings allow those, or the test save,
+    /// and that the game's version is the released one; then copies the save to the backup folder and rotates the older
+    /// copies. The test save passes without
     /// a copy or a version check. A refusal is a <see cref="SaveRefusedError"/> with the reason for the user.
     /// </summary>
     Task<Result<SaveClearance>> PrepareWriteAsync(CancellationToken cancellationToken = default);
@@ -90,20 +91,25 @@ public class SaveGuard(ISaveSessionGameClient game, ISaveFiles files, SaveGuardS
             });
         }
 
-        if (string.IsNullOrWhiteSpace(settings.Save) || string.IsNullOrWhiteSpace(settings.Club))
+        var configured = !string.IsNullOrWhiteSpace(settings.Save) && !string.IsNullOrWhiteSpace(settings.Club);
+        var isRealSave = configured && string.Equals(save.Name, settings.Save, StringComparison.OrdinalIgnoreCase);
+
+        if (!isRealSave && !settings.AllowOtherSaves)
         {
-            return Refuse("No real save is configured (SaveGuard:Save and SaveGuard:Club): only the test save takes writes.");
+            return Refuse(configured
+                ? $"The game has '{save.Name ?? "an unnamed save"}' open, not '{settings.Save}' or the test save. " +
+                  "Nothing was written; open the right save first."
+                : "No real save is configured (SaveGuard:Save and SaveGuard:Club): only the test save takes writes.");
         }
 
-        if (!string.Equals(save.Name, settings.Save, StringComparison.OrdinalIgnoreCase))
-        {
-            return Refuse($"The game has '{save.Name ?? "an unnamed save"}' open, not '{settings.Save}' or the test save. " +
-                          "Nothing was written; open the right save first.");
-        }
-
-        if (!string.Equals(save.Club, settings.Club, StringComparison.OrdinalIgnoreCase))
+        if (isRealSave && !string.Equals(save.Club, settings.Club, StringComparison.OrdinalIgnoreCase))
         {
             return Refuse($"'{save.Name}' has {save.Club ?? "no club"} as the user's club, not {settings.Club}. Nothing was written.");
+        }
+
+        if (string.IsNullOrWhiteSpace(save.Name))
+        {
+            return Refuse("The open save's name couldn't be read, so it can't be copied. Nothing was written.");
         }
 
         if (save.GameDate is not { } gameDate)
@@ -124,19 +130,21 @@ public class SaveGuard(ISaveSessionGameClient game, ISaveFiles files, SaveGuardS
                           "stays read-only until the new version passes the short test on the test save and is released.");
         }
 
-        var source = Path.Combine(settings.GamesFolder, settings.Save + SaveExtension);
+        var source = SaveFolders().Select(folder => Path.Combine(folder, save.Name + SaveExtension)).FirstOrDefault(files.Exists);
 
-        if (!files.Exists(source))
+        if (source is null)
         {
-            return Refuse($"There's no '{settings.Save}{SaveExtension}' in {settings.GamesFolder} to copy. Nothing was written.");
+            return Refuse($"There's no '{save.Name}{SaveExtension}' in {string.Join(" or ", SaveFolders())} to copy. Nothing was written.");
         }
 
         var clearance = new SaveClearance
         {
-            SaveName = save.Name!, Club = save.Club, GameDate = gameDate, GameVersion = version
+            SaveName = save.Name, Club = save.Club, GameDate = gameDate, GameVersion = version
         };
 
-        var club = FileSafe(settings.Club);
+        // The real save's copies go by its club, as they always have; another save's by its own name, so two careers
+        // with one club never rotate each other's copies out.
+        var club = FileSafe(isRealSave ? settings.Club! : save.Name);
         var backup = Path.Combine(settings.BackupFolder,
             $"{club}-{time.GetLocalNow():yyyyMMdd-HHmm}-jogo-{gameDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}{SaveExtension}");
 
@@ -294,6 +302,14 @@ public class SaveGuard(ISaveSessionGameClient game, ISaveFiles files, SaveGuardS
 
         release.Applied = true;
         return Result.Ok(release);
+    }
+
+    // Where a save is looked for: the folder configured, then the game's own.
+    private List<string> SaveFolders()
+    {
+        var gamesOwn = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", "Football Manager 27", "games");
+        return new[] { settings.GamesFolder, gamesOwn }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private string? ReleasedVersion()
