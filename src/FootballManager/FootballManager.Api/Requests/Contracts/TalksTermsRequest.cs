@@ -18,6 +18,18 @@ public class TalksTermsRequest
     /// <summary>An agent fee, in the user's currency.</summary>
     public long? AgentFee { get; set; }
 
+    /// <summary>The padlock on the wage: negotiable, partlyNegotiable or notNegotiable.</summary>
+    public string? WageLock { get; set; }
+
+    /// <summary>The padlock on the length: negotiable or notNegotiable.</summary>
+    public string? LengthLock { get; set; }
+
+    /// <summary>The padlock on the loyalty bonus.</summary>
+    public string? LoyaltyBonusLock { get; set; }
+
+    /// <summary>The padlock on the agent fee.</summary>
+    public string? AgentFeeLock { get; set; }
+
     /// <summary>Bonuses and clauses to add, remove or change, in this order.</summary>
     public List<TalksAddOnRequest>? AddOns { get; set; }
 }
@@ -39,4 +51,7 @@ public class TalksAddOnRequest
 
     /// <summary>Its condition, one the game offers for it, e.g. "15 %".</summary>
     public string? Condition { get; set; }
+
+    /// <summary>Its padlock: negotiable, partlyNegotiable or notNegotiable.</summary>
+    public string? Lock { get; set; }
 }

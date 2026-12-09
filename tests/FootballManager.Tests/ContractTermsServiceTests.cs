@@ -215,6 +215,41 @@ public class ContractTermsServiceTests
         await _game.Received(1).CloseAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task A_lock_is_set_on_the_wage_and_read_back()
+    {
+        var wageLock = new ContractLock
+        {
+            Current = ContractTermLock.Negotiable,
+            Allowed = [ContractTermLock.Negotiable, ContractTermLock.PartlyNegotiable, ContractTermLock.NotNegotiable]
+        };
+        _game.ReadLockAsync(Mellingen, ContractMainTerm.Wage, Arg.Any<CancellationToken>()).Returns(_ => wageLock);
+        _game.When(game => game.SetLockAsync(Mellingen, ContractMainTerm.Wage, Arg.Any<ContractTermLock>(), Arg.Any<CancellationToken>()))
+            .Do(call => wageLock = new ContractLock { Current = call.ArgAt<ContractTermLock>(2), Allowed = wageLock.Allowed });
+
+        var result = await _service.SetTermsAsync(Mellingen,
+            new ContractTermsRequest { Locks = { [ContractMainTerm.Wage] = ContractTermLock.NotNegotiable } }, apply: true);
+
+        var change = Assert.Single(result.Value.Changes);
+        Assert.Equal(("wageLock", "Negotiable", "NotNegotiable", "NotNegotiable", true),
+            (change.Term, change.Before, change.Requested, change.After, change.Reached));
+    }
+
+    [Fact]
+    public async Task A_lock_the_game_doesnt_offer_for_the_term_is_refused()
+    {
+        _game.ReadLockAsync(Mellingen, ContractMainTerm.Length, Arg.Any<CancellationToken>()).Returns(new ContractLock
+        {
+            Current = ContractTermLock.Negotiable, Allowed = [ContractTermLock.Negotiable, ContractTermLock.NotNegotiable]
+        });
+
+        var result = await _service.SetTermsAsync(Mellingen,
+            new ContractTermsRequest { Locks = { [ContractMainTerm.Length] = ContractTermLock.PartlyNegotiable } }, apply: true);
+
+        Assert.Contains("offers Negotiable, NotNegotiable", Message(result), StringComparison.Ordinal);
+        await _game.DidNotReceiveWithAnyArgs().SetLockAsync(default, default, default);
+    }
+
     private async Task NothingWritten()
     {
         await _game.DidNotReceiveWithAnyArgs().SelectCashPresetAsync(default, default!, default);

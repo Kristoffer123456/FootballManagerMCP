@@ -62,10 +62,23 @@ internal static class ContractTalksConstants
     public const string ClausesCanAdd = "ClausesCanAdd";
     public const string AddOns = "AddOnList";
 
+    // The padlocks: each term's dropdown of how firmly the club holds it, written as its value (0 "Kan forhandles", 1
+    // "Kan delvis forhandles", 2 "Kan ikke forhandles"; a bonus's or clause's 3 "Fjern og ekskluder" removes it), with
+    // the values it offers in its editor's BaseComponentData.PossibleLockStatuses (the length's only 0 and 2). Tried on
+    // 09/12/2026 on the test save with Sævar Atli Magnússon at the contract stage: /set of WeeklyWageLockStatus and of a
+    // bonus's AddOnLockStatus took and held when read again, its padlock in the open panel turning from neutral to
+    // negative (1) and very negative (2); 3 removed the bonus.
+    public const string WageLock = "WeeklyWageLockStatus";
+    public const string LengthLock = "EndDateLockStatus";
+    public const string LoyaltyBonusLock = "LoyaltyBonusLockStatus";
+    public const string AgentFeeLock = "AgentFeeLockStatus";
+    public const string AddOnLock = "AddOnLockStatus";
+
     public static readonly string[] ContractProperties =
     [
         SpeakTo, Patience, PromisesAgreed, Wage, Length, LengthComponent, LoyaltyBonus, AgentFee, AnnualValue, WageBudgetImpact,
-        WageRank, YearlyWageRise, RemainingWageBudget, AverageWageForPlayingTime, KeyInformation, BonusesCanAdd, ClausesCanAdd
+        WageRank, YearlyWageRise, RemainingWageBudget, AverageWageForPlayingTime, KeyInformation, BonusesCanAdd, ClausesCanAdd,
+        WageLock, LengthLock, LoyaltyBonusLock, AgentFeeLock
     ];
 
     public const string AddOnName = "Name";
@@ -73,7 +86,7 @@ internal static class ContractTalksConstants
     public const string AddOnNumber = "AddOnNumericValue";
     public const string AddOnCanBeRemoved = "AddOnCanBeRemoved";
 
-    public static readonly string[] AddOnProperties = [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved];
+    public static readonly string[] AddOnProperties = [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved, AddOnLock];
 
     // The talks in the game: the panel the menu's contract entry ("Innled kontraktsforhandlinger") opens with its news
     // action 7, the agent's buttons (SIButton#StandardButton, labelled by an SIText within) in its SpeakTo container.
@@ -123,9 +136,21 @@ internal static class ContractTalksConstants
     public const string NoData = "null";
 
     public static readonly string[] AddOnEditorProperties =
-        [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved, AddOnPossibleCash, AddOnPossibleNumbers, ComponentState];
+        [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved, AddOnPossibleCash, AddOnPossibleNumbers, ComponentState, AddOnLock];
 
     public static readonly string[] AddOnOfferProperties = [BonusesCanAdd, ClausesCanAdd];
+
+    /// <summary>The session's padlock for a main term, and the term's editor.</summary>
+    public static (string Property, string Component) LockOf(ContractMainTerm term)
+    {
+        return term switch
+        {
+            ContractMainTerm.Wage => (WageLock, "WeeklyWageComponentInfo"),
+            ContractMainTerm.Length => (LengthLock, LengthComponent),
+            ContractMainTerm.LoyaltyBonus => (LoyaltyBonusLock, "LoyaltyBonusComponentInfo"),
+            _ => (AgentFeeLock, "AgentFeeComponentInfo")
+        };
+    }
 
     /// <summary>The session's property for a money term, and its editor.</summary>
     public static (string Property, string Component) CashTermOf(ContractCashTermKind kind)

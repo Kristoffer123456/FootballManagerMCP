@@ -41,6 +41,9 @@ public class ContractAddOnsServiceTests
         _game.When(game => game.StepCashTermAsync(
                 Mellingen, Arg.Is<ContractCashTerm>(term => term.AddOn != null), Arg.Any<bool>(), Arg.Any<CancellationToken>()))
             .Do(call => _table.Rows[call.ArgAt<ContractCashTerm>(1).AddOn!.Value].Step(call.ArgAt<bool>(2)));
+        _game.When(game => game.SetAddOnLockAsync(
+                Mellingen, Arg.Any<ContractAddOnEditor>(), Arg.Any<ContractTermLock>(), Arg.Any<CancellationToken>()))
+            .Do(call => _table.Rows[call.ArgAt<ContractAddOnEditor>(1).Index].Lock = call.ArgAt<ContractTermLock>(2));
 
         _service = new ContractTalksService(_game, _saveGuard);
     }
@@ -208,7 +211,7 @@ public class ContractAddOnsServiceTests
     [Theory]
     [InlineData("remove", 100L, null, "give it no amount")]
     [InlineData("swap", null, null, "add, remove or change")]
-    [InlineData(null, null, " ", "give the amount or condition")]
+    [InlineData(null, null, " ", "give the amount, condition or lock")]
     public async Task A_request_that_says_nothing_clear_is_refused(string? action, long? amount, string? condition, string reason)
     {
         var result = await _service.SetTermsAsync(Mellingen, Request(
@@ -227,6 +230,35 @@ public class ContractAddOnsServiceTests
 
         Assert.Equal([("Assistbonus", "add, 20000"), ("Rent bur-bonus", "remove")],
             change.Changes.Select(item => (item.Term, item.Requested)));
+        await NothingWritten();
+    }
+
+    [Fact]
+    public async Task A_bonus_is_locked_where_it_is()
+    {
+        var change = await Apply(new ContractAddOnRequest { Name = "Rent bur-bonus", Lock = ContractTermLock.NotNegotiable });
+
+        Assert.Equal(("Kr 1100", "NotNegotiable", "Kr 1100, NotNegotiable", true),
+            (change.Before, change.Requested, change.After, change.Reached));
+        Assert.Equal(ContractTermLock.NotNegotiable, _table.Rows[1].Lock);
+    }
+
+    [Fact]
+    public async Task A_bonus_added_with_a_lock_gets_it_once_it_is_in()
+    {
+        var change = await Apply(new ContractAddOnRequest { Name = "Assistbonus", Action = "add", Lock = ContractTermLock.PartlyNegotiable });
+
+        Assert.Equal(("add, PartlyNegotiable", true), (change.Requested, change.Reached));
+        Assert.Equal(("Assistbonus", ContractTermLock.PartlyNegotiable), (_table.Rows[0].Name, _table.Rows[0].Lock));
+    }
+
+    [Fact]
+    public async Task A_bonus_to_be_removed_takes_no_lock()
+    {
+        var result = await _service.SetTermsAsync(Mellingen,
+            Request(new ContractAddOnRequest { Name = "Kampbonus", Action = "remove", Lock = ContractTermLock.NotNegotiable }), apply: true);
+
+        Assert.Contains("no amount, condition or lock", Message(result), StringComparison.Ordinal);
         await NothingWritten();
     }
 
@@ -313,6 +345,7 @@ public class ContractAddOnsServiceTests
         public string? Condition { get; private set; } = condition;
         public long Amount { get; set; } = amount ?? 0;
         public List<ContractCashPreset> ExtraPresets { get; set; } = [];
+        public ContractTermLock Lock { get; set; }
 
         // Where the steps from Kr 100 000 stand on their grid of Kr 50 000.
         public long Offset { get; set; }
@@ -363,7 +396,12 @@ public class ContractAddOnsServiceTests
                         Editable = true,
                         Presets = [new ContractCashPreset { Value = 1 }, new ContractCashPreset { Value = 371 }, .. ExtraPresets]
                     },
-                Conditions = (conditions ?? []).Select(value => new ContractAddOnCondition { Value = value, Shown = $"{value} %" }).ToList()
+                Conditions = (conditions ?? []).Select(value => new ContractAddOnCondition { Value = value, Shown = $"{value} %" }).ToList(),
+                Lock = new ContractLock
+                {
+                    Current = Lock,
+                    Allowed = [ContractTermLock.Negotiable, ContractTermLock.PartlyNegotiable, ContractTermLock.NotNegotiable]
+                }
             };
         }
     }

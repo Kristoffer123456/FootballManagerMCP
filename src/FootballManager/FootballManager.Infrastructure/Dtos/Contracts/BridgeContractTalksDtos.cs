@@ -113,6 +113,18 @@ internal sealed class BridgeContractSessionDto
 
     [JsonPropertyName(ContractTalksConstants.ClausesCanAdd)]
     public List<BridgeLabelDto?>? ClausesCanAdd { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.WageLock)]
+    public int? WageLock { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.LengthLock)]
+    public int? LengthLock { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.LoyaltyBonusLock)]
+    public int? LoyaltyBonusLock { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AgentFeeLock)]
+    public int? AgentFeeLock { get; set; }
 }
 
 /// <summary>A bonus or clause in the contract, keyed by the game's property paths.</summary>
@@ -129,6 +141,9 @@ internal sealed class BridgeAddOnDto
 
     [JsonPropertyName(ContractTalksConstants.AddOnCanBeRemoved)]
     public bool? CanBeRemoved { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnLock)]
+    public int? Lock { get; set; }
 }
 
 /// <summary>A value as the game shows it; its raw value is left out (a number or a record, depending on the field).</summary>
@@ -214,6 +229,17 @@ internal sealed class BridgeComponentStateDto
 {
     public bool? IsDisabled { get; set; }
     public string? InvalidOrDisabledReason { get; set; }
+
+    /// <summary>The padlock is greyed out.</summary>
+    public bool? DisableLock { get; set; }
+
+    /// <summary>The padlock's dropdown rows: each a lock's value.</summary>
+    public List<BridgeLockRowDto?>? PossibleLockStatuses { get; set; }
+}
+
+internal sealed class BridgeLockRowDto
+{
+    public int? RowData { get; set; }
 }
 
 /// <summary>A bonus or clause in the contract with its editor: its amount's steps and presets, its conditions.</summary>
@@ -239,6 +265,9 @@ internal sealed class BridgeAddOnEditorDto
 
     [JsonPropertyName(ContractTalksConstants.ComponentState)]
     public BridgeComponentStateDto? State { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnLock)]
+    public int? Lock { get; set; }
 }
 
 /// <summary>A condition a bonus or clause can be set to, as its dropdown lists it (greyed out: the one it has).</summary>

@@ -70,22 +70,57 @@ public class ContractsController(
         [FromQuery] bool apply = false,
         CancellationToken cancellationToken = default)
     {
+        var locks = new Dictionary<ContractMainTerm, ContractTermLock>();
+        (ContractMainTerm Term, string Name, string? Given)[] lockRequests =
+        [
+            (ContractMainTerm.Wage, "wageLock", request.WageLock), (ContractMainTerm.Length, "lengthLock", request.LengthLock),
+            (ContractMainTerm.LoyaltyBonus, "loyaltyBonusLock", request.LoyaltyBonusLock),
+            (ContractMainTerm.AgentFee, "agentFeeLock", request.AgentFeeLock)
+        ];
+
+        foreach (var (term, name, given) in lockRequests.Where(item => !string.IsNullOrWhiteSpace(item.Given)))
+        {
+            if (ContractTermLocks.Parse(given) is not { } parsed)
+            {
+                return NoLock(name, given!);
+            }
+
+            locks[term] = parsed;
+        }
+
+        var addOns = new List<ContractAddOnRequest>();
+
+        foreach (var addOn in request.AddOns ?? [])
+        {
+            ContractTermLock? addOnLock = null;
+
+            if (!string.IsNullOrWhiteSpace(addOn.Lock) && (addOnLock = ContractTermLocks.Parse(addOn.Lock)) is null)
+            {
+                return NoLock($"{addOn.Name}'s lock", addOn.Lock);
+            }
+
+            addOns.Add(new ContractAddOnRequest
+            {
+                Name = addOn.Name ?? "", Action = addOn.Action, Amount = addOn.Amount, Condition = addOn.Condition, Lock = addOnLock
+            });
+        }
+
         var terms = new ContractTermsRequest
         {
             Wage = request.Wage,
             Length = request.Length,
             LoyaltyBonus = request.LoyaltyBonus,
             AgentFee = request.AgentFee,
-            AddOns = (request.AddOns ?? [])
-                .Select(addOn => new ContractAddOnRequest
-                {
-                    Name = addOn.Name ?? "", Action = addOn.Action, Amount = addOn.Amount, Condition = addOn.Condition
-                })
-                .ToList()
+            Locks = locks,
+            AddOns = addOns
         };
 
         var result = await talksService.SetTermsAsync(playerId, terms, apply, cancellationToken);
         return result.ToGetResult<ContractTermsChange, ContractTermsChangeResponse>(change => change.Adapt<ContractTermsChangeResponse>());
+
+        static ProblemHttpResult NoLock(string name, string given) =>
+            TypedResults.Problem($"{name}: '{given}' isn't a lock; give {ContractTermLocks.Accepted}. Nothing was changed.",
+                statusCode: StatusCodes.Status400BadRequest, title: "No such lock");
     }
 
     /// <summary>

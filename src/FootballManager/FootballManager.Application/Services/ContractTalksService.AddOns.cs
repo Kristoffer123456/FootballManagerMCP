@@ -31,7 +31,8 @@ public partial class ContractTalksService
         AddOnKey? Key,
         long? Amount,
         ContractAddOnCondition? Condition,
-        string? ConditionOnceAdded);
+        string? ConditionOnceAdded,
+        ContractTermLock? Lock);
 
     private static string? AddOnProblem(IEnumerable<ContractAddOnRequest> addOns)
     {
@@ -46,10 +47,11 @@ public partial class ContractTalksService
             {
                 case null:
                     return $"'{addOn.Name}': the action is add, remove or change, not '{addOn.Action}'.";
-                case AddOnAction.Remove when addOn.Amount is not null || !string.IsNullOrWhiteSpace(addOn.Condition):
-                    return $"'{addOn.Name}' is to be removed: give it no amount or condition.";
-                case AddOnAction.Change when addOn.Amount is null && string.IsNullOrWhiteSpace(addOn.Condition):
-                    return $"'{addOn.Name}': give the amount or condition to change it to, or the action add or remove.";
+                case AddOnAction.Remove when addOn.Amount is not null || !string.IsNullOrWhiteSpace(addOn.Condition) ||
+                                             addOn.Lock is not null:
+                    return $"'{addOn.Name}' is to be removed: give it no amount, condition or lock.";
+                case AddOnAction.Change when addOn.Amount is null && string.IsNullOrWhiteSpace(addOn.Condition) && addOn.Lock is null:
+                    return $"'{addOn.Name}': give the amount, condition or lock to change it to, or the action add or remove.";
             }
         }
 
@@ -120,8 +122,8 @@ public partial class ContractTalksService
 
         var later = labelled ? null : condition;
 
-        return (new AddOnPlan(offer.Label, AddOnAction.Add, Requested(AddOnAction.Add, later, request.Amount), null, offer, null,
-            request.Amount, null, later), null);
+        return (new AddOnPlan(offer.Label, AddOnAction.Add, Requested(AddOnAction.Add, later, request.Amount, request.Lock), null,
+            offer, null, request.Amount, null, later, request.Lock), null);
     }
 
     // One in the contract, by its name, or by its name and condition where two share a name.
@@ -154,7 +156,8 @@ public partial class ContractTalksService
         if (action == AddOnAction.Remove)
         {
             return editor.CanBeRemoved
-                ? (new AddOnPlan(label, action, Requested(action, null, null), Describe(editor), null, key, null, null, null), null)
+                ? (new AddOnPlan(label, action, Requested(action, null, null, null), Describe(editor), null, key, null, null, null,
+                    null), null)
                 : (null, $"The game doesn't let '{label}' be removed.");
         }
 
@@ -179,8 +182,13 @@ public partial class ContractTalksService
             return (null, $"'{label}' has no amount{(editor.Condition is null ? "" : $" (it is {editor.Condition})")}.");
         }
 
-        return (new AddOnPlan(label, action, Requested(action, option?.Shown, request.Amount), Describe(editor), null, key,
-            request.Amount, option, null), null);
+        if (request.Lock is { } wanted && editor.Lock is { } padlock && LockProblem(label, padlock, wanted) is { } locked)
+        {
+            return (null, locked);
+        }
+
+        return (new AddOnPlan(label, action, Requested(action, option?.Shown, request.Amount, request.Lock), Describe(editor), null,
+            key, request.Amount, option, null, request.Lock), null);
     }
 
     private async Task<ContractTermChange> ApplyAddOnAsync(int playerId, AddOnPlan plan, CancellationToken cancellationToken)
@@ -246,6 +254,13 @@ public partial class ContractTalksService
             }
         }
 
+        if (plan.Lock is { } wanted)
+        {
+            var locked = await LockAddOnAsync(playerId, plan.Label, key, wanted, cancellationToken);
+            reached &= locked is null;
+            AddIf(notes, locked is not null, locked!);
+        }
+
         return await Settled(playerId, key, change, reached, notes, cancellationToken);
     }
 
@@ -298,7 +313,38 @@ public partial class ContractTalksService
             AddIf(notes, cash.Note is not null, cash.Note!);
         }
 
+        if (plan.Lock is { } wanted)
+        {
+            var locked = await LockAddOnAsync(playerId, plan.Label, key, wanted, cancellationToken);
+            reached &= locked is null;
+            AddIf(notes, locked is not null, locked!);
+        }
+
         return await Settled(playerId, key, change, reached, notes, cancellationToken);
+    }
+
+    // Its padlock set as asked; null when it took, else why not.
+    private async Task<string?> LockAddOnAsync(
+        int playerId, string label, AddOnKey key, ContractTermLock wanted, CancellationToken cancellationToken)
+    {
+        var editor = FindAddOn(await ReadAddOnsAsync(playerId, cancellationToken), key)
+                     ?? throw new GameUnavailableException($"'{key.Name}' is no longer in the contract.");
+
+        if (editor.Lock?.Current == wanted)
+        {
+            return null;
+        }
+
+        if (editor.Lock is { } padlock && LockProblem(label, padlock, wanted) is { } problem)
+        {
+            return problem;
+        }
+
+        await game.SetAddOnLockAsync(playerId, editor, wanted, cancellationToken);
+
+        return FindAddOn(await ReadAddOnsAsync(playerId, cancellationToken), key)?.Lock?.Current == wanted
+            ? null
+            : "Its lock didn't take.";
     }
 
     // The bonus or clause as the game holds it at the end.
@@ -409,17 +455,19 @@ public partial class ContractTalksService
 
     private static string? Describe(ContractAddOnEditor editor)
     {
-        var parts = new[] { editor.Condition, editor.Cash?.Shown }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
+        var locked = editor.Lock?.Current is { } current and not ContractTermLock.Negotiable ? current.ToString() : null;
+        var parts = new[] { editor.Condition, editor.Cash?.Shown, locked }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
-    private static string Requested(AddOnAction action, string? condition, long? amount)
+    private static string Requested(AddOnAction action, string? condition, long? amount, ContractTermLock? padlock)
     {
         var parts = new[]
         {
             action switch { AddOnAction.Add => "add", AddOnAction.Remove => "remove", _ => null },
             condition,
-            amount is { } given ? Amount(given) : null
+            amount is { } given ? Amount(given) : null,
+            padlock?.ToString()
         };
 
         return string.Join(", ", parts.Where(part => part is not null));

@@ -39,8 +39,10 @@ public static class ContractsTools
                  "stage's agent: lines, the talk so far, fromManager marking the manager's own; actions, his buttons: " +
                  "title, enabled, recommended, endsTalks, confirmation; patience 0-100), playingTime (the playing time " +
                  "the promises set), promises (name, value, requiresValue, notes, canBeRemoved, options), " +
-                 "promisesCanAdd, terms (wage, length and lengthOptions, loyaltyBonus, agentFee, addOns: the bonuses " +
-                 "and clauses in it with name, value, condition, canBeRemoved; annualValue, wageBudgetImpact, " +
+                 "promisesCanAdd, terms (wage, length and lengthOptions, loyaltyBonus, agentFee; wageLock, lengthLock, " +
+                 "loyaltyBonusLock, agentFeeLock: the padlock on each, Negotiable, PartlyNegotiable or NotNegotiable; " +
+                 "addOns: the bonuses and clauses in it with name, value, condition, canBeRemoved, lock; annualValue, " +
+                 "wageBudgetImpact, " +
                  "wageRank, yearlyWageRise, remainingWageBudget, averageWageForPlayingTime, keyInformation: the game's " +
                  "summary of the deal; bonusesCanAdd and clausesCanAdd, \"group: entry\" where grouped) and notes. Texts " +
                  "and money as the game shows them. 404 when no list the tools read holds him; 503 when the game isn't " +
@@ -95,8 +97,11 @@ public static class ContractsTools
     [Description("Change the contract on the table in a player's contract talks with the user's club in their running " +
                  "Football Manager 27 save, once the talks are under way at the contract stage (get_contract_talks shows " +
                  "stage Contract): the wage (for the period the save shows wages in), the length (one get_contract_talks lists), the loyalty bonus and " +
-                 "the agent fee, and the bonuses and clauses (addOns: added from those get_contract_talks lists as " +
-                 "bonusesCanAdd and clausesCanAdd, removed, or their amount or condition changed); terms left out stay " +
+                 "the agent fee, the padlock on each (wageLock, lengthLock, loyaltyBonusLock, agentFeeLock: how firmly " +
+                 "the club holds the term, negotiable, partlyNegotiable or notNegotiable, the game's \"Kan forhandles\", " +
+                 "\"Kan delvis forhandles\", \"Kan ikke forhandles\"; the length only negotiable or notNegotiable), and " +
+                 "the bonuses and clauses (addOns: added from those get_contract_talks lists as bonusesCanAdd and " +
+                 "clausesCanAdd, removed, or their amount, condition or lock changed); terms left out stay " +
                  "as they are. With apply=true the tool changes them in the game as the talks' editors do, without " +
                  "opening the talks. Nothing is sent to his agent: " +
                  "press_contract_talks_button sends the contract (\"Foreslå vilkår\" or \"Sluttfør avtale\") once the " +
@@ -122,17 +127,23 @@ public static class ContractsTools
         string? length = null,
         [Description("The loyalty bonus in the save's currency, as a whole number.")] long? loyaltyBonus = null,
         [Description("The agent fee in the save's currency, as a whole number.")] long? agentFee = null,
+        [Description("The padlock on the wage: negotiable, partlyNegotiable or notNegotiable.")] string? wageLock = null,
+        [Description("The padlock on the length: negotiable or notNegotiable.")] string? lengthLock = null,
+        [Description("The padlock on the loyalty bonus: negotiable, partlyNegotiable or notNegotiable.")]
+        string? loyaltyBonusLock = null,
+        [Description("The padlock on the agent fee: negotiable, partlyNegotiable or notNegotiable.")] string? agentFeeLock = null,
         [Description("Bonuses and clauses to add, remove or change, done in this order, e.g. " +
                      "[{\"name\": \"Assistbonus\", \"action\": \"add\", \"amount\": 20000}, " +
                      "{\"name\": \"Rent bur-bonus\", \"action\": \"remove\"}, " +
-                     "{\"name\": \"Årlig lønnsøkning\", \"condition\": \"15 %\"}].")]
+                     "{\"name\": \"Årlig lønnsøkning\", \"condition\": \"15 %\"}, " +
+                     "{\"name\": \"Kampbonus\", \"lock\": \"notNegotiable\"}].")]
         List<ContractAddOnChange>? addOns = null,
         [Description("false (default) for a dry run; true changes the terms in the game.")] bool apply = false)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
         var response = await http.PostAsJsonAsync(
             $"/api/v1/contracts/{playerId}/talks/terms?apply={(apply ? "true" : "false")}",
-            new { wage, length, loyaltyBonus, agentFee, addOns });
+            new { wage, length, loyaltyBonus, agentFee, wageLock, lengthLock, loyaltyBonusLock, agentFeeLock, addOns });
         return await response.ReadContentOrError();
     }
 
@@ -157,6 +168,10 @@ public static class ContractsTools
                      "to add can also be named by the group with the entry as condition).")]
         [JsonPropertyName("condition")]
         public string? Condition { get; set; }
+
+        [Description("Its padlock: negotiable, partlyNegotiable or notNegotiable.")]
+        [JsonPropertyName("lock")]
+        public string? Lock { get; set; }
     }
 
     // What an apply returns, the same for the three contract tools.

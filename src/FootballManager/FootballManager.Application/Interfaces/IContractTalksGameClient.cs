@@ -71,4 +71,14 @@ public interface IContractTalksGameClient
     /// offer no such length: nothing was changed.
     /// </summary>
     Task<bool> SetLengthAsync(int playerId, string length, CancellationToken cancellationToken = default);
+
+    /// <summary>The padlock on a main term of the contract on the table; null when no list the tools read holds him.</summary>
+    Task<ContractLock?> ReadLockAsync(int playerId, ContractMainTerm term, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the padlock on a main term, as its dropdown does.</summary>
+    Task SetLockAsync(int playerId, ContractMainTerm term, ContractTermLock value, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the padlock on the bonus or clause at that place in the list, as its dropdown does.</summary>
+    Task SetAddOnLockAsync(
+        int playerId, ContractAddOnEditor addOn, ContractTermLock value, CancellationToken cancellationToken = default);
 }

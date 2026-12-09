@@ -210,11 +210,12 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
     {
         var amounts = AmountsOf(request).ToList();
         var addOns = request.AddOns ?? [];
+        var locks = request.Locks ?? [];
 
-        if (amounts.Count == 0 && string.IsNullOrWhiteSpace(request.Length) && addOns.Count == 0)
+        if (amounts.Count == 0 && string.IsNullOrWhiteSpace(request.Length) && addOns.Count == 0 && locks.Count == 0)
         {
-            return RefuseTerms("Give at least one term to change: wage, length, loyaltyBonus, agentFee, or a bonus or clause " +
-                               "(addOns). Nothing was changed.");
+            return RefuseTerms("Give at least one term to change: wage, length, loyaltyBonus, agentFee, a lock on one of " +
+                               "them, or a bonus or clause (addOns). Nothing was changed.");
         }
 
         if (amounts.Any(amount => amount.Target < 0) || addOns.Any(addOn => addOn.Amount < 0))
@@ -258,6 +259,28 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
                                "Nothing was changed.");
         }
 
+        List<LockPlan> lockPlans = [];
+
+        try
+        {
+            foreach (var (term, wanted) in locks.OrderBy(item => item.Key))
+            {
+                var padlock = await game.ReadLockAsync(playerId, term, cancellationToken)
+                              ?? throw new GameUnavailableException("The player is no longer in any list the tools read.");
+
+                if (LockProblem(LockName(term), padlock, wanted) is { } problem)
+                {
+                    return RefuseTerms($"{problem} Nothing was changed.");
+                }
+
+                lockPlans.Add(new LockPlan(term, wanted, padlock.Current));
+            }
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ContractTermsChange>(new GameUnavailableError(exception.Message));
+        }
+
         List<AddOnPlan> plans = [];
 
         if (addOns.Count > 0)
@@ -292,6 +315,10 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
             {
                 Term = TermName(amount.Kind), Before = ShownOf(talks.Terms, amount.Kind), Requested = AmountText(amount.Target)
             }));
+            change.Changes.AddRange(lockPlans.Select(plan => new ContractTermChange
+            {
+                Term = LockName(plan.Term), Before = plan.Before?.ToString(), Requested = plan.Lock.ToString()
+            }));
             change.Changes.AddRange(plans.Select(plan => new ContractTermChange
             {
                 Term = plan.Label, Before = plan.Before, Requested = plan.Requested
@@ -299,8 +326,9 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
             change.Notes.Add("Dry run: nothing was changed. With apply=true the tool changes the terms in the game without " +
                              "opening the talks, bonuses and clauses as the talks' editors add, remove and change them. " +
                              "Amounts go the game's own steps, as its + and - buttons do, so one between them ends at the " +
-                             "nearest; a bonus or clause added starts at the game's own amount unless one is given. Nothing " +
-                             "is sent to his agent.");
+                             "nearest; a bonus or clause added starts at the game's own amount unless one is given. A lock " +
+                             "is the padlock beside a term, telling his agent how firmly the club holds it once the contract " +
+                             "is sent. Nothing is sent to his agent.");
             return Result.Ok(change);
         }
 
@@ -326,6 +354,11 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
             {
                 change.Changes.Add(await SetCashAsync(
                     playerId, TermName(kind), token => ReadCashAsync(playerId, kind, token), target, cancellationToken));
+            }
+
+            foreach (var plan in lockPlans)
+            {
+                change.Changes.Add(await LockAsync(playerId, plan, cancellationToken));
             }
 
             foreach (var plan in plans)
@@ -545,6 +578,51 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
         }
 
         return term;
+    }
+
+    private sealed record LockPlan(ContractMainTerm Term, ContractTermLock Lock, ContractTermLock? Before);
+
+    private async Task<ContractTermChange> LockAsync(int playerId, LockPlan plan, CancellationToken cancellationToken)
+    {
+        var change = new ContractTermChange
+        {
+            Term = LockName(plan.Term), Before = plan.Before?.ToString(), Requested = plan.Lock.ToString()
+        };
+
+        if (plan.Before != plan.Lock)
+        {
+            await game.SetLockAsync(playerId, plan.Term, plan.Lock, cancellationToken);
+        }
+
+        var now = await game.ReadLockAsync(playerId, plan.Term, cancellationToken);
+        change.After = now?.Current?.ToString();
+        change.Reached = now?.Current == plan.Lock;
+        change.Note = change.Reached ? null : "The game didn't take the lock.";
+        return change;
+    }
+
+    // Why the padlock can't be set so, or null.
+    private static string? LockProblem(string name, ContractLock padlock, ContractTermLock wanted)
+    {
+        if (!padlock.Editable)
+        {
+            return $"The game greys out the lock on '{name}'.";
+        }
+
+        return padlock.Allowed.Count > 0 && !padlock.Allowed.Contains(wanted)
+            ? $"'{name}' can't be {wanted}; the game offers {string.Join(", ", padlock.Allowed)}."
+            : null;
+    }
+
+    private static string LockName(ContractMainTerm term)
+    {
+        return term switch
+        {
+            ContractMainTerm.Wage => "wageLock",
+            ContractMainTerm.Length => "lengthLock",
+            ContractMainTerm.LoyaltyBonus => "loyaltyBonusLock",
+            _ => "agentFeeLock"
+        };
     }
 
     private static string TermName(ContractCashTermKind kind)

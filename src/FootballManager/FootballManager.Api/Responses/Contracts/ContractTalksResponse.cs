@@ -67,6 +67,13 @@ public class ContractTermsResponse
     public List<string> LengthOptions { get; set; } = [];
     public string? LoyaltyBonus { get; set; }
     public string? AgentFee { get; set; }
+
+    /// <summary>The padlock on each main term: Negotiable, PartlyNegotiable or NotNegotiable.</summary>
+    public ContractTermLock? WageLock { get; set; }
+
+    public ContractTermLock? LengthLock { get; set; }
+    public ContractTermLock? LoyaltyBonusLock { get; set; }
+    public ContractTermLock? AgentFeeLock { get; set; }
     public List<ContractAddOnResponse> AddOns { get; set; } = [];
     public string? AnnualValue { get; set; }
     public string? WageBudgetImpact { get; set; }
@@ -85,4 +92,5 @@ public class ContractAddOnResponse
     public string? Value { get; set; }
     public string? Condition { get; set; }
     public bool CanBeRemoved { get; set; }
+    public ContractTermLock? Lock { get; set; }
 }

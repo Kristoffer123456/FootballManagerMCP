@@ -131,6 +131,13 @@ public class ContractTerms
     public string? LoyaltyBonus { get; set; }
     public string? AgentFee { get; set; }
 
+    /// <summary>The padlock on each main term; null where the game didn't say.</summary>
+    public ContractTermLock? WageLock { get; set; }
+
+    public ContractTermLock? LengthLock { get; set; }
+    public ContractTermLock? LoyaltyBonusLock { get; set; }
+    public ContractTermLock? AgentFeeLock { get; set; }
+
     /// <summary>The bonuses and clauses in it.</summary>
     public List<ContractAddOn> AddOns { get; set; } = [];
 
@@ -174,6 +181,9 @@ public class ContractAddOn
     public string? Condition { get; set; }
 
     public bool CanBeRemoved { get; set; }
+
+    /// <summary>Its padlock; null where the game didn't say.</summary>
+    public ContractTermLock? Lock { get; set; }
 }
 
 /// <summary>One of the agent's buttons pressed in a player's contract talks, or what pressing it would do (a dry run).</summary>
@@ -282,6 +292,9 @@ public class ContractTermsRequest
     public long? LoyaltyBonus { get; set; }
     public long? AgentFee { get; set; }
 
+    /// <summary>The padlocks to set on the main terms.</summary>
+    public Dictionary<ContractMainTerm, ContractTermLock> Locks { get; set; } = [];
+
     /// <summary>Bonuses and clauses to add, remove or change, in this order.</summary>
     public List<ContractAddOnRequest> AddOns { get; set; } = [];
 }
@@ -303,6 +316,9 @@ public class ContractAddOnRequest
 
     /// <summary>Its condition, one the game offers for it (e.g. "15 %" for a yearly wage rise).</summary>
     public string? Condition { get; set; }
+
+    /// <summary>Its padlock.</summary>
+    public ContractTermLock? Lock { get; set; }
 }
 
 /// <summary>
@@ -326,6 +342,9 @@ public class ContractAddOnEditor
 
     /// <summary>The conditions the game lets it be set to, its own included.</summary>
     public List<ContractAddOnCondition> Conditions { get; set; } = [];
+
+    /// <summary>Its padlock; null where the game didn't say.</summary>
+    public ContractLock? Lock { get; set; }
 }
 
 public class ContractAddOnCondition
@@ -388,4 +407,67 @@ public class ContractTermChange
 
     /// <summary>Why it isn't what was asked for, or what the game says of it.</summary>
     public string? Note { get; set; }
+}
+
+/// <summary>
+/// How firmly the club holds a term, as the padlock beside it in the talks sets it. The game labels them "Kan
+/// forhandles", "Kan delvis forhandles" and "Kan ikke forhandles" (read from the padlock's dropdown on 09/12/2026; a
+/// bonus's or clause's also offers "Fjern og ekskluder", which removes it, and the length only the first and last). A
+/// padlock tells his agent nothing until the contract is sent.
+/// </summary>
+public enum ContractTermLock
+{
+    Negotiable = 0,
+    PartlyNegotiable = 1,
+    NotNegotiable = 2
+}
+
+/// <summary>The contract's main terms, each with a padlock of its own.</summary>
+public enum ContractMainTerm
+{
+    Wage,
+    Length,
+    LoyaltyBonus,
+    AgentFee
+}
+
+/// <summary>A term's padlock as the game holds it: where it stands and where it can be set.</summary>
+public class ContractLock
+{
+    public ContractTermLock? Current { get; set; }
+
+    /// <summary>The settings the game offers for it; empty where it didn't say.</summary>
+    public List<ContractTermLock> Allowed { get; set; } = [];
+
+    /// <summary>False when the game greys the padlock out.</summary>
+    public bool Editable { get; set; } = true;
+}
+
+public static class ContractTermLocks
+{
+    /// <summary>What a lock can be given as.</summary>
+    public const string Accepted =
+        "negotiable, partlyNegotiable or notNegotiable (the game's \"Kan forhandles\", \"Kan delvis forhandles\", " +
+        "\"Kan ikke forhandles\")";
+
+    /// <summary>The game's value for a padlock; null for one outside the three (a bonus's "Fjern og ekskluder").</summary>
+    public static ContractTermLock? Of(int? value)
+    {
+        return value is >= 0 and <= 2 ? (ContractTermLock)value.Value : null;
+    }
+
+    /// <summary>A lock by its name, in English or as the game labels it in Norwegian; null for anything else.</summary>
+    public static ContractTermLock? Parse(string? text)
+    {
+        var key = new string((text ?? "").ToLowerInvariant().Where(char.IsLetter).ToArray());
+
+        return key switch
+        {
+            "negotiable" or "open" or "unlocked" or "kanforhandles" => ContractTermLock.Negotiable,
+            "partlynegotiable" or "partly" or "partially" or "partiallynegotiable" or "kandelvisforhandles" =>
+                ContractTermLock.PartlyNegotiable,
+            "notnegotiable" or "nonnegotiable" or "fixed" or "locked" or "kanikkeforhandles" => ContractTermLock.NotNegotiable,
+            _ => null
+        };
+    }
 }

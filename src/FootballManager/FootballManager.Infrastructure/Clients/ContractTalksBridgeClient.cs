@@ -309,8 +309,64 @@ internal sealed partial class ContractTalksBridgeClient(
                 .Select(option => option?.RowData)
                 .Where(row => row?.PropertyValue is not null)
                 .Select(row => new ContractAddOnCondition { Value = row!.PropertyValue!.Value, Shown = row.DisplayValue })
-                .ToList()
+                .ToList(),
+            Lock = LockOf(addOn.Lock, addOn.State)
         };
+    }
+
+    // A padlock: where it stands, and the locks its dropdown offers ("Fjern og ekskluder" left out: it removes).
+    internal static ContractLock LockOf(int? current, BridgeComponentStateDto? state)
+    {
+        return new ContractLock
+        {
+            Current = ContractTermLocks.Of(current),
+            Allowed = (state?.PossibleLockStatuses ?? [])
+                .Select(row => ContractTermLocks.Of(row?.RowData))
+                .OfType<ContractTermLock>()
+                .Distinct()
+                .ToList(),
+            Editable = state?.DisableLock != true
+        };
+    }
+
+    public async Task<ContractLock?> ReadLockAsync(int playerId, ContractMainTerm term, CancellationToken cancellationToken = default)
+    {
+        if (await PlaceOfAsync(playerId, cancellationToken) is not { } place)
+        {
+            return null;
+        }
+
+        var (property, component) = ContractTalksConstants.LockOf(term);
+        string[] paths = [property, $"{component}.{ContractTalksConstants.ComponentState}"];
+        var record = await bridge.GetRecordAsync<Dictionary<string, JsonElement>>(
+            ForClub(place.ReadAt(ContractTalksConstants.ContractSession)).Props(paths), cancellationToken);
+
+        if (record.Pending is { Count: > 0 } || record.Errors is { Count: > 0 })
+        {
+            throw new GameUnavailableException($"The game didn't answer the padlock on the contract's {term} in time (it may be busy).");
+        }
+
+        return LockOf(Read<int?>(record.Values, paths[0]), Read<BridgeComponentStateDto>(record.Values, paths[1]));
+    }
+
+    public async Task SetLockAsync(
+        int playerId, ContractMainTerm term, ContractTermLock value, CancellationToken cancellationToken = default)
+    {
+        await bridge.WriteAsync<JsonElement>(
+            (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.SetEndpoint,
+                ("path", ContractTalksConstants.LockOf(term).Property),
+                ("value", Format((int)value))),
+            cancellationToken);
+    }
+
+    public async Task SetAddOnLockAsync(
+        int playerId, ContractAddOnEditor addOn, ContractTermLock value, CancellationToken cancellationToken = default)
+    {
+        await bridge.WriteAsync<JsonElement>(
+            (await AddOnAsync(playerId, addOn.Index, cancellationToken)).ToWrite(ContractTalksConstants.SetEndpoint,
+                ("path", ContractTalksConstants.AddOnLock),
+                ("value", Format((int)value))),
+            cancellationToken);
     }
 
     private static List<ContractCashPreset> PresetsOf(BridgeCashStepsDto steps)
@@ -636,6 +692,10 @@ internal sealed partial class ContractTalksBridgeClient(
             LengthOptions = Labels(contract.LengthComponent?.PossibleValues),
             LoyaltyBonus = contract.LoyaltyBonus?.DisplayValue,
             AgentFee = contract.AgentFee?.DisplayValue,
+            WageLock = ContractTermLocks.Of(contract.WageLock),
+            LengthLock = ContractTermLocks.Of(contract.LengthLock),
+            LoyaltyBonusLock = ContractTermLocks.Of(contract.LoyaltyBonusLock),
+            AgentFeeLock = ContractTermLocks.Of(contract.AgentFeeLock),
             AddOns = addOns.Items
                 .Select(item => item.Values)
                 .Where(addOn => !string.IsNullOrWhiteSpace(addOn.Name))
@@ -644,7 +704,8 @@ internal sealed partial class ContractTalksBridgeClient(
                     Name = addOn.Name!,
                     Value = addOn.Cash?.DisplayValue,
                     Condition = Blank(addOn.Number?.DisplayValue),
-                    CanBeRemoved = addOn.CanBeRemoved == true
+                    CanBeRemoved = addOn.CanBeRemoved == true,
+                    Lock = ContractTermLocks.Of(addOn.Lock)
                 })
                 .ToList(),
             AnnualValue = contract.AnnualValue,
