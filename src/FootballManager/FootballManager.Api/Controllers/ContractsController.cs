@@ -57,6 +57,27 @@ public class ContractsController(
     }
 
     /// <summary>
+    /// Changes the contract on the table in a player's talks under way at the contract stage: wage (per year), length,
+    /// loyalty bonus and agent fee, in the game without opening the talks. Nothing is sent to his agent. Amounts go the
+    /// game's own steps, so one between them ends at the nearest. A dry run unless apply=true.
+    /// </summary>
+    [HttpPost("{playerId:int}/talks/terms")]
+    public async Task<Results<Ok<ContractTermsChangeResponse>, BadRequest, NotFound, ProblemHttpResult>> SetTalksTermsAsync(
+        int playerId,
+        [FromBody] TalksTermsRequest request,
+        [FromQuery] bool apply = false,
+        CancellationToken cancellationToken = default)
+    {
+        var terms = new ContractTermsRequest
+        {
+            Wage = request.Wage, Length = request.Length, LoyaltyBonus = request.LoyaltyBonus, AgentFee = request.AgentFee
+        };
+
+        var result = await talksService.SetTermsAsync(playerId, terms, apply, cancellationToken);
+        return result.ToGetResult<ContractTermsChange, ContractTermsChangeResponse>(change => change.Adapt<ContractTermsChangeResponse>());
+    }
+
+    /// <summary>
     /// The first team's contracts, read live from the running game: wage, end date and time left, type, agreed
     /// playing time, release clause, number of clauses, whether a renewal offer is out, and the staff's renewal advice.
     /// </summary>

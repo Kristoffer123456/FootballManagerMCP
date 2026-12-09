@@ -22,6 +22,28 @@ internal sealed class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces
     private const int OpenChecks = 30;
     private const int PressChecks = 10;
 
+    // Where each player was found, for the request (the client lives that long): finding him reads lists, a second or
+    // two each time, and a change of terms reads and writes his contract dozens of times. Only places that name him by
+    // his id are kept; a place in the player search is by index, and the game reorders that list.
+    private readonly Dictionary<int, PlayerPlace> _places = [];
+
+    private async Task<PlayerPlace?> PlaceOfAsync(int playerId, CancellationToken cancellationToken)
+    {
+        if (_places.TryGetValue(playerId, out var known))
+        {
+            return known;
+        }
+
+        var place = await places.PlaceOfAsync(playerId, cancellationToken);
+
+        if (place is not null && place.Path.Contains($"[{GameConstants.UniqueId}={playerId}]", StringComparison.Ordinal))
+        {
+            _places[playerId] = place;
+        }
+
+        return place;
+    }
+
     public async Task<bool> OpenAsync(int playerId, CancellationToken cancellationToken = default)
     {
         // The plugin won't open a panel it opened before and that is still open.
@@ -84,6 +106,128 @@ internal sealed class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces
             cancellationToken);
     }
 
+    public async Task<ContractCashTerm?> ReadCashTermAsync(
+        int playerId, ContractCashTermKind kind, CancellationToken cancellationToken = default)
+    {
+        if (await PlaceOfAsync(playerId, cancellationToken) is not { } place)
+        {
+            return null;
+        }
+
+        var (property, component) = ContractTalksConstants.CashTermOf(kind);
+        string[] paths =
+        [
+            property, $"{component}.{ContractTalksConstants.CashIdentifier}", $"{component}.{ContractTalksConstants.CashSteps}",
+            $"{component}.{ContractTalksConstants.ComponentState}", $"{component}.{ContractTalksConstants.ComponentHidden}"
+        ];
+
+        var record = await bridge.GetRecordAsync<Dictionary<string, JsonElement>>(
+            ForClub(place.ReadAt(ContractTalksConstants.ContractSession)).Props(paths), cancellationToken);
+
+        if (record.Pending is { Count: > 0 } || record.Errors is { Count: > 0 })
+        {
+            throw new GameUnavailableException($"The game didn't answer the contract's {kind} in time (it may be busy).");
+        }
+
+        var value = Read<BridgeValuePairDto>(record.Values, paths[0]);
+        var identifier = Read<uint?>(record.Values, paths[1]);
+        var steps = Read<BridgeCashStepsDto>(record.Values, paths[2]);
+        var state = Read<BridgeComponentStateDto>(record.Values, paths[3]);
+
+        if (value?.PropertyValue is not { } inGameUnit || identifier is not { } id || steps?.ForeignValue?.PropertyValue is not { } amount)
+        {
+            throw new GameUnavailableException($"The game answered the contract's {kind} without its amount or editor.");
+        }
+
+        return new ContractCashTerm
+        {
+            Kind = kind,
+            Identifier = id,
+            Value = inGameUnit,
+            Amount = amount,
+            Shown = value.DisplayValue,
+            CanRaise = steps.CanIncrementValue == true,
+            CanLower = steps.CanDecrementValue == true,
+            Editable = Read<bool?>(record.Values, paths[4]) != true && state?.IsDisabled != true,
+            Warning = Blank(state?.InvalidOrDisabledReason),
+            Presets = (steps.IntervalValues ?? [])
+                .Where(preset => preset?.PropertyValue is not null)
+                .Select(preset => new ContractCashPreset { Value = preset!.PropertyValue!.Value, Shown = preset.DisplayValue })
+                .ToList()
+        };
+    }
+
+    public async Task SelectCashPresetAsync(
+        int playerId, ContractCashTerm term, long preset, CancellationToken cancellationToken = default)
+    {
+        var (property, component) = ContractTalksConstants.CashTermOf(term.Kind);
+
+        await bridge.WriteAsync<JsonElement>(
+            (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.SetEndpoint,
+                ("path", property),
+                ("value", $"@{component}.{ContractTalksConstants.CashPresets}[PropertyValue={Format(preset)}]")),
+            cancellationToken);
+    }
+
+    public async Task StepCashTermAsync(
+        int playerId, ContractCashTerm term, bool raise, CancellationToken cancellationToken = default)
+    {
+        await bridge.WriteAsync<JsonElement>(
+            (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.NativeEndpoint,
+                ("event", raise ? ContractTalksConstants.RaiseEvent : ContractTalksConstants.LowerEvent),
+                ("field", $"Data:u:{Format(term.Identifier)}"),
+                ("template", "none")),
+            cancellationToken);
+    }
+
+    public async Task<bool> SetLengthAsync(int playerId, string length, CancellationToken cancellationToken = default)
+    {
+        var session = await SessionAsync(playerId, cancellationToken);
+        var record = await bridge.GetRecordAsync<Dictionary<string, JsonElement>>(
+            session.Props([ContractTalksConstants.LengthOptions]), cancellationToken);
+        var offered = Read<List<BridgeValuePairDto?>>(record.Values, ContractTalksConstants.LengthOptions) ?? [];
+        var option = offered.FirstOrDefault(candidate => candidate?.PropertyValue is not null && Spaced(candidate.DisplayValue) == Spaced(length));
+
+        if (option is null)
+        {
+            return false;
+        }
+
+        await bridge.WriteAsync<JsonElement>(
+            session.ToWrite(ContractTalksConstants.SetEndpoint,
+                ("path", ContractTalksConstants.Length),
+                ("value", $"@{ContractTalksConstants.LengthOptions}[PropertyValue={Format(option.PropertyValue!.Value)}]")),
+            cancellationToken);
+        return true;
+    }
+
+    // His contract session, for the user's club: what the talks' editors write to.
+    private async Task<BridgeQuery> SessionAsync(int playerId, CancellationToken cancellationToken)
+    {
+        var place = await PlaceOfAsync(playerId, cancellationToken)
+                    ?? throw new GameUnavailableException("The player is no longer in any list the tools read.");
+        return ForClub(place.ReadAt(ContractTalksConstants.ContractSession));
+    }
+
+    private static T? Read<T>(Dictionary<string, JsonElement> values, string path)
+    {
+        return values.TryGetValue(path, out var element) && element.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
+            ? element.Deserialize<T>()
+            : default;
+    }
+
+    private static string Format(long number)
+    {
+        return number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // The game's money and dates have no-break spaces.
+    private static string Spaced(string? text)
+    {
+        return string.Join(' ', (text ?? "").Replace(' ', ' ').Replace(' ', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     // The panel's elements on screen, or null when it isn't open.
     private async Task<List<UiElementLine>?> PanelElementsAsync(CancellationToken cancellationToken)
     {
@@ -115,7 +259,7 @@ internal sealed class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces
 
     public async Task<ContractTalks?> ReadAsync(int playerId, CancellationToken cancellationToken = default)
     {
-        if (await places.PlaceOfAsync(playerId, cancellationToken) is not { } place)
+        if (await PlaceOfAsync(playerId, cancellationToken) is not { } place)
         {
             return null;
         }

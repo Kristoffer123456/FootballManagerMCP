@@ -1,3 +1,5 @@
+using FootballManager.Domain.Contracts;
+
 namespace FootballManager.Infrastructure.Constants;
 
 // A player's contract talks with the user's club, as his record (Person) holds them in two edit sessions the game builds
@@ -82,4 +84,35 @@ internal static class ContractTalksConstants
     public const int PanelNewsAction = 7;
     public const string AgentContainer = "TemplateContainer#SpeakToContainer";
     public const string ClosePanelEndpoint = "/closepanel";
+
+    // Changing the contract on the table, as the talks' editors do, without the panel open. Each money term has an editor
+    // (its component) with an id its + and - carry, presets in the game's own unit (a wage's is per week), and the amount
+    // in the user's currency (ForeignValue). Tried on 09/12/2026 on the test save with Torjus Østervold Mellingen, talks
+    // at the contract stage: /set of Wage to a preset ("Kr 370 000 p/å") and of EndDate to an offered length took, and
+    // held when read again; + (EventFmxIncrementCashValue, Data 8) raised the wage from Kr 370 000 to Kr 375 000 with the
+    // panel open, as recorded from its button, and the same event sent without the panel did too (steps of Kr 5 000
+    // there, Kr 250 000 near Kr 5 mill; the loyalty bonus Kr 2 500, the agent fee Kr 250). A whole number written to Wage
+    // set it to Kr 0: it takes only the game's own value pair, so amounts between presets are reached by steps.
+    public const string SetEndpoint = "/set";
+    public const string NativeEndpoint = "/native";
+    public const string RaiseEvent = "EventFmxIncrementCashValue";
+    public const string LowerEvent = "EventFmxDecrementCashValue";
+
+    public const string CashIdentifier = "CashSelectionIdentifier";
+    public const string CashSteps = "CashSelectionIntervalsInfo";
+    public const string CashPresets = CashSteps + ".IntervalValues";
+    public const string ComponentState = "BaseComponentData";
+    public const string ComponentHidden = "IsHidden";
+    public const string LengthOptions = LengthComponent + ".PossibleValues";
+
+    /// <summary>The session's property for a money term, and its editor.</summary>
+    public static (string Property, string Component) CashTermOf(ContractCashTermKind kind)
+    {
+        return kind switch
+        {
+            ContractCashTermKind.Wage => (Wage, "WeeklyWageComponentInfo"),
+            ContractCashTermKind.LoyaltyBonus => (LoyaltyBonus, "LoyaltyBonusComponentInfo"),
+            _ => (AgentFee, "AgentFeeComponentInfo")
+        };
+    }
 }

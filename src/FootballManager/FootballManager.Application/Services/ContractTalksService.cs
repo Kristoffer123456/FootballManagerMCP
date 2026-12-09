@@ -24,6 +24,15 @@ public interface IContractTalksService
     Task<Result<ContractTalksPress>> PressAsync(
         int playerId, string button, bool apply, string? expectedWage = null, string? expectedLength = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Changes the contract on the table in talks under way at the contract stage: its wage, length, loyalty bonus and
+    /// agent fee, as the talks' editors in the game do, without opening them. Nothing is sent to his agent. Amounts go
+    /// the game's own steps (its + and - buttons), so one between them ends at the nearest, and the change says so. A
+    /// dry run unless <paramref name="apply"/>; writes go through the save guard.
+    /// </summary>
+    Task<Result<ContractTermsChange>> SetTermsAsync(
+        int playerId, ContractTermsRequest request, bool apply, CancellationToken cancellationToken = default);
 }
 
 // The game keeps a player's talks on his own record, in two parts: the promises he wants agreed before the contract,
@@ -111,6 +120,21 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
                         "His talks didn't show in the game with the agent's buttons: nothing was pressed."));
                 }
 
+                // What the open talks hold is what the button sends.
+                if (talks.Stage == ContractTalksStage.Contract)
+                {
+                    var opened = await GetAsync(playerId, cancellationToken);
+
+                    if (opened.IsFailed || !Same(opened.Value.Terms?.Wage, expectedWage)
+                                        || !Same(opened.Value.Terms?.Length, expectedLength))
+                    {
+                        return Refuse("The open talks hold other terms than those agreed to " +
+                                      (opened.IsFailed ? "(they couldn't be read)" : $"(wage '{opened.Value.Terms?.Wage}', " +
+                                                                                    $"length '{opened.Value.Terms?.Length}')") +
+                                      ": nothing was pressed.");
+                    }
+                }
+
                 if (!await game.PressAsync(action.Title, cancellationToken))
                 {
                     return Refuse($"The open talks showed no button '{action.Title}' of the agent's (the panel may show " +
@@ -147,6 +171,326 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
         {
             return Refuse($"The game refused: {exception.Message}");
         }
+    }
+
+    // The game's steps grow with the amount, so from its nearest preset a target is a few dozen steps away at most.
+    private const int MaxSteps = 300;
+
+    public async Task<Result<ContractTermsChange>> SetTermsAsync(
+        int playerId, ContractTermsRequest request, bool apply, CancellationToken cancellationToken = default)
+    {
+        var amounts = AmountsOf(request).ToList();
+
+        if (amounts.Count == 0 && string.IsNullOrWhiteSpace(request.Length))
+        {
+            return RefuseTerms("Give at least one term to change: wage, length, loyaltyBonus or agentFee. Nothing was changed.");
+        }
+
+        if (amounts.Any(amount => amount.Target < 0))
+        {
+            return RefuseTerms("An amount can't be below zero. Nothing was changed.");
+        }
+
+        var read = await GetAsync(playerId, cancellationToken);
+
+        if (read.IsFailed)
+        {
+            return Result.Fail<ContractTermsChange>(read.Errors);
+        }
+
+        var talks = read.Value;
+
+        if (talks.Stage != ContractTalksStage.Contract)
+        {
+            return RefuseTerms($"{talks.Name}'s talks are at the {talks.Stage} stage: the contract can be changed once they " +
+                               "have moved on to it (the promises agreed). Nothing was changed.");
+        }
+
+        if (!UnderWay(talks))
+        {
+            return RefuseTerms($"No talks with {talks.Name} are under way: the contract shown is what his agent would open " +
+                               "with. Nothing was changed.");
+        }
+
+        string? length = null;
+
+        if (!string.IsNullOrWhiteSpace(request.Length) && (length = LengthOf(talks.Terms, request.Length)) is null)
+        {
+            var offered = talks.Terms?.LengthOptions ?? [];
+            return RefuseTerms($"The talks offer no length '{request.Length}'; they offer " +
+                               $"{(offered.Count == 0 ? "none" : string.Join(", ", offered.Select(option => $"'{option}'")))}. " +
+                               "Nothing was changed.");
+        }
+
+        var change = new ContractTermsChange { PlayerId = playerId, Name = talks.Name, Talks = talks };
+
+        if (!apply)
+        {
+            if (length is not null)
+            {
+                change.Changes.Add(new ContractTermChange { Term = LengthTerm, Before = talks.Terms?.Length, Requested = length });
+            }
+
+            change.Changes.AddRange(amounts.Select(amount => new ContractTermChange
+            {
+                Term = TermName(amount.Kind), Before = ShownOf(talks.Terms, amount.Kind), Requested = AmountText(amount.Target)
+            }));
+            change.Notes.Add("Dry run: nothing was changed. With apply=true the tool changes the terms in the game without " +
+                             "opening the talks. Amounts go the game's own steps, as its + and - buttons do, so one between " +
+                             "them ends at the nearest. Nothing is sent to his agent.");
+            return Result.Ok(change);
+        }
+
+        try
+        {
+            var clearance = await saveGuard.PrepareWriteAsync(cancellationToken);
+
+            if (clearance.IsFailed)
+            {
+                return Result.Fail<ContractTermsChange>(clearance.Errors);
+            }
+
+            change.Notes.Add(clearance.Value.Backup is null
+                ? $"Written to the test save '{clearance.Value.SaveName}', without a copy."
+                : $"Copied '{clearance.Value.SaveName}' to {clearance.Value.Backup} before writing.");
+
+            if (length is not null)
+            {
+                change.Changes.Add(await SetLengthAsync(playerId, talks, length, cancellationToken));
+            }
+
+            foreach (var (kind, target) in amounts)
+            {
+                change.Changes.Add(await SetCashAsync(playerId, kind, target, cancellationToken));
+            }
+
+            change.Applied = true;
+        }
+        catch (GameUnavailableException exception)
+        {
+            return Result.Fail<ContractTermsChange>(new GameUnavailableError(exception.Message + Partly(change)));
+        }
+        catch (GameRejectedException exception)
+        {
+            return RefuseTerms($"The game refused: {exception.Message}{Partly(change)}");
+        }
+
+        var after = await GetAsync(playerId, cancellationToken);
+
+        if (after.IsFailed)
+        {
+            change.Notes.Add("Changed, but the talks couldn't be read back: read them with get_contract_talks.");
+        }
+        else
+        {
+            change.Talks = after.Value;
+
+            foreach (var lengthChange in change.Changes.Where(item => item is { Term: LengthTerm, Note: null }))
+            {
+                lengthChange.After = after.Value.Terms?.Length;
+                lengthChange.Reached = Same(lengthChange.After, lengthChange.Requested);
+            }
+        }
+
+        change.Notes.Add("Nothing was sent to his agent. press_contract_talks_button sends the contract on the table once " +
+                         "the user agrees to it, with its wage and length as expectedWage and expectedLength.");
+        return Result.Ok(change);
+    }
+
+    private const string LengthTerm = "length";
+
+    private static IEnumerable<(ContractCashTermKind Kind, long Target)> AmountsOf(ContractTermsRequest request)
+    {
+        if (request.Wage is { } wage)
+        {
+            yield return (ContractCashTermKind.Wage, wage);
+        }
+
+        if (request.LoyaltyBonus is { } loyaltyBonus)
+        {
+            yield return (ContractCashTermKind.LoyaltyBonus, loyaltyBonus);
+        }
+
+        if (request.AgentFee is { } agentFee)
+        {
+            yield return (ContractCashTermKind.AgentFee, agentFee);
+        }
+    }
+
+    // One of the lengths the talks offer, given whole or by its start ("3 år" for "3 år (Sep 2028 - Des 2031)").
+    private static string? LengthOf(ContractTerms? terms, string given)
+    {
+        return (terms?.LengthOptions ?? []).FirstOrDefault(option =>
+            Same(option, given) || Spaced(option).StartsWith(Spaced(given) + " (", StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    private async Task<ContractTermChange> SetLengthAsync(int playerId, ContractTalks talks, string length, CancellationToken cancellationToken)
+    {
+        var change = new ContractTermChange { Term = LengthTerm, Before = talks.Terms?.Length, Requested = length };
+
+        if (Same(talks.Terms?.Length, length))
+        {
+            change.After = talks.Terms?.Length;
+            change.Reached = true;
+        }
+        else if (!await game.SetLengthAsync(playerId, length, cancellationToken))
+        {
+            change.After = talks.Terms?.Length;
+            change.Note = "The talks no longer offered that length: it was left as it was.";
+        }
+
+        return change;
+    }
+
+    private async Task<ContractTermChange> SetCashAsync(
+        int playerId, ContractCashTermKind kind, long target, CancellationToken cancellationToken)
+    {
+        var term = await ReadCashAsync(playerId, kind, cancellationToken);
+        var change = new ContractTermChange { Term = TermName(kind), Before = term.Shown, Requested = AmountText(target) };
+
+        if (!term.Editable)
+        {
+            change.Note = "The game doesn't let it be changed now: it was left as it was.";
+        }
+        else if (term.Amount != target)
+        {
+            term = await NearPresetAsync(playerId, term, target, cancellationToken);
+            term = await StepTowardsAsync(playerId, term, target, cancellationToken);
+        }
+
+        change.After = term.Shown;
+        change.Reached = term.Amount == target;
+
+        if (!change.Reached && change.Note is null)
+        {
+            change.Note = term.Amount < target && !term.CanRaise ? $"{term.Shown} is as high as the game lets it go."
+                : term.Amount > target && !term.CanLower ? $"{term.Shown} is as low as the game lets it go."
+                : $"The game's steps don't land on {AmountText(target)}: {term.Shown} is the nearest.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(term.Warning))
+        {
+            change.Note = $"{change.Note} The game says: {term.Warning}".Trim();
+        }
+
+        return change;
+    }
+
+    private async Task<ContractCashTerm> ReadCashAsync(int playerId, ContractCashTermKind kind, CancellationToken cancellationToken)
+    {
+        return await game.ReadCashTermAsync(playerId, kind, cancellationToken)
+               ?? throw new GameUnavailableException($"The game didn't answer the contract's {TermName(kind)}.");
+    }
+
+    // The game's preset nearest the target, when it is nearer than where the term stands. Presets are in the game's
+    // own unit, so their amounts are reckoned at the rate the term itself shows (which needs it above zero).
+    private async Task<ContractCashTerm> NearPresetAsync(
+        int playerId, ContractCashTerm term, long target, CancellationToken cancellationToken)
+    {
+        if (term.Value <= 0 || term.Amount <= 0)
+        {
+            var lowest = term.Presets.Where(preset => preset.Value > 0).MinBy(preset => preset.Value);
+
+            if (lowest is null || target <= 0)
+            {
+                return term;
+            }
+
+            await game.SelectCashPresetAsync(playerId, term, lowest.Value, cancellationToken);
+            term = await ReadCashAsync(playerId, term.Kind, cancellationToken);
+
+            if (term.Value <= 0 || term.Amount <= 0)
+            {
+                return term;
+            }
+        }
+
+        var rate = (double)term.Amount / term.Value;
+        var nearest = term.Presets.MinBy(preset => Math.Abs(preset.Value * rate - target));
+
+        if (nearest is null || nearest.Value == term.Value
+                            || Math.Abs(nearest.Value * rate - target) >= Math.Abs(term.Amount - target))
+        {
+            return term;
+        }
+
+        await game.SelectCashPresetAsync(playerId, term, nearest.Value, cancellationToken);
+        return await ReadCashAsync(playerId, term.Kind, cancellationToken);
+    }
+
+    // As the + and - buttons go, one step at a time; past the target, back to the nearer of the two.
+    private async Task<ContractCashTerm> StepTowardsAsync(
+        int playerId, ContractCashTerm term, long target, CancellationToken cancellationToken)
+    {
+        for (var step = 0; step < MaxSteps && term.Amount != target; step++)
+        {
+            var raise = target > term.Amount;
+
+            if (raise ? !term.CanRaise : !term.CanLower)
+            {
+                break;
+            }
+
+            await game.StepCashTermAsync(playerId, term, raise, cancellationToken);
+            var next = await ReadCashAsync(playerId, term.Kind, cancellationToken);
+
+            if (next.Amount == term.Amount)
+            {
+                return next;
+            }
+
+            if (raise ? next.Amount > target : next.Amount < target)
+            {
+                if (Math.Abs(term.Amount - target) >= Math.Abs(next.Amount - target))
+                {
+                    return next;
+                }
+
+                await game.StepCashTermAsync(playerId, next, !raise, cancellationToken);
+                return await ReadCashAsync(playerId, term.Kind, cancellationToken);
+            }
+
+            term = next;
+        }
+
+        return term;
+    }
+
+    private static string TermName(ContractCashTermKind kind)
+    {
+        return kind switch
+        {
+            ContractCashTermKind.Wage => "wage",
+            ContractCashTermKind.LoyaltyBonus => "loyaltyBonus",
+            _ => "agentFee"
+        };
+    }
+
+    private static string? ShownOf(ContractTerms? terms, ContractCashTermKind kind)
+    {
+        return kind switch
+        {
+            ContractCashTermKind.Wage => terms?.Wage,
+            ContractCashTermKind.LoyaltyBonus => terms?.LoyaltyBonus,
+            _ => terms?.AgentFee
+        };
+    }
+
+    private static string AmountText(long amount)
+    {
+        return amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string Partly(ContractTermsChange change)
+    {
+        return change.Changes.Count == 0
+            ? ""
+            : $" Changed before that: {string.Join(", ", change.Changes.Select(item => $"{item.Term} to '{item.After}'"))}.";
+    }
+
+    private static Result<ContractTermsChange> RefuseTerms(string reason)
+    {
+        return Result.Fail<ContractTermsChange>(new ValidationError("terms", [reason]));
     }
 
     private static ContractTalksAgent? AgentAt(ContractTalks talks)

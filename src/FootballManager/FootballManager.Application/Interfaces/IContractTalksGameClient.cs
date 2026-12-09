@@ -25,4 +25,22 @@ public interface IContractTalksGameClient
 
     /// <summary>Closes the talks panel, whoever opened it; nothing when none is open.</summary>
     Task CloseAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One money term of the contract on the table, as its editor in the game holds it, read without opening the talks;
+    /// null when no list the tools read holds him.
+    /// </summary>
+    Task<ContractCashTerm?> ReadCashTermAsync(int playerId, ContractCashTermKind kind, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the term to one of the game's presets (its dropdown), given in the game's own unit.</summary>
+    Task SelectCashPresetAsync(int playerId, ContractCashTerm term, long preset, CancellationToken cancellationToken = default);
+
+    /// <summary>Raises or lowers the term one step, as its + or - button does.</summary>
+    Task StepCashTermAsync(int playerId, ContractCashTerm term, bool raise, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets the contract's length to the one the talks offer with that label, as their dropdown does. False when they
+    /// offer no such length: nothing was changed.
+    /// </summary>
+    Task<bool> SetLengthAsync(int playerId, string length, CancellationToken cancellationToken = default);
 }

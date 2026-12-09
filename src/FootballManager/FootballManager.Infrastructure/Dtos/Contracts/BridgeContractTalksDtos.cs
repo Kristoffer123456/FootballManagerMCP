@@ -192,3 +192,26 @@ internal sealed class BridgeTalksSpeechDto
     public string? DisplayString { get; set; }
     public bool? IsHuman { get; set; }
 }
+
+/// <summary>A value as the game pairs it with its label: a term (Wage, EndDate), a preset, an offered length.</summary>
+internal sealed class BridgeValuePairDto
+{
+    public string? DisplayValue { get; set; }
+    public long? PropertyValue { get; set; }
+}
+
+/// <summary>A money term's steps: what its + and - can still do, the amount in the user's currency, the presets.</summary>
+internal sealed class BridgeCashStepsDto
+{
+    public bool? CanIncrementValue { get; set; }
+    public bool? CanDecrementValue { get; set; }
+    public BridgeValuePairDto? ForeignValue { get; set; }
+    public List<BridgeValuePairDto?>? IntervalValues { get; set; }
+}
+
+/// <summary>An editor's state: greyed out, and what the game says of its value (e.g. "Under minstebeløp").</summary>
+internal sealed class BridgeComponentStateDto
+{
+    public bool? IsDisabled { get; set; }
+    public string? InvalidOrDisabledReason { get; set; }
+}

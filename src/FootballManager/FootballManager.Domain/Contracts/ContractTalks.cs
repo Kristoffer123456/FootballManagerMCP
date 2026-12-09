@@ -199,3 +199,100 @@ public class ContractTalksPress
 
     public List<string> Notes { get; set; } = [];
 }
+
+/// <summary>The contract's money terms the user can change in the talks: each has its own editor in the game.</summary>
+public enum ContractCashTermKind
+{
+    Wage,
+    LoyaltyBonus,
+    AgentFee
+}
+
+/// <summary>
+/// One money term of the contract on the table as its editor in the game holds it: the amount in the user's currency,
+/// what its + and - buttons can still do, and the game's presets (its dropdown).
+/// </summary>
+public class ContractCashTerm
+{
+    public ContractCashTermKind Kind { get; set; }
+
+    /// <summary>The game's id for the editor, which its + and - carry.</summary>
+    public uint Identifier { get; set; }
+
+    /// <summary>The term in the game's own unit, which its presets are given in.</summary>
+    public long Value { get; set; }
+
+    /// <summary>The term in the user's currency, as the talks show it (a wage per year).</summary>
+    public long Amount { get; set; }
+
+    /// <summary>As the talks show it, e.g. "Kr 1 350 000 p/å".</summary>
+    public string? Shown { get; set; }
+
+    public bool CanRaise { get; set; }
+    public bool CanLower { get; set; }
+
+    /// <summary>False when the game hides the editor or greys it out.</summary>
+    public bool Editable { get; set; }
+
+    /// <summary>What the game says of the term, e.g. "Under minstebeløp".</summary>
+    public string? Warning { get; set; }
+
+    /// <summary>The game's presets, in its own unit.</summary>
+    public List<ContractCashPreset> Presets { get; set; } = [];
+}
+
+public class ContractCashPreset
+{
+    public long Value { get; set; }
+    public string? Shown { get; set; }
+}
+
+/// <summary>The terms the user wants in the contract on the table; those left out stay as they are.</summary>
+public class ContractTermsRequest
+{
+    /// <summary>A wage per year, in the user's currency.</summary>
+    public long? Wage { get; set; }
+
+    /// <summary>One of the lengths the talks offer, e.g. "3 år" or "3 år (Sep 2028 - Des 2031)".</summary>
+    public string? Length { get; set; }
+
+    public long? LoyaltyBonus { get; set; }
+    public long? AgentFee { get; set; }
+}
+
+/// <summary>The contract terms changed in a player's talks, or what would change (a dry run). Nothing is sent to his agent.</summary>
+public class ContractTermsChange
+{
+    public int PlayerId { get; set; }
+    public required string Name { get; set; }
+
+    /// <summary>The terms were changed in the game; false for a dry run.</summary>
+    public bool Applied { get; set; }
+
+    public List<ContractTermChange> Changes { get; set; } = [];
+
+    /// <summary>The talks as they stand: after the change, or now for a dry run.</summary>
+    public ContractTalks? Talks { get; set; }
+
+    public List<string> Notes { get; set; } = [];
+}
+
+public class ContractTermChange
+{
+    /// <summary>wage, length, loyaltyBonus or agentFee.</summary>
+    public required string Term { get; set; }
+
+    public string? Before { get; set; }
+
+    /// <summary>What the user asked for.</summary>
+    public required string Requested { get; set; }
+
+    /// <summary>What the game holds after the change; null for a dry run.</summary>
+    public string? After { get; set; }
+
+    /// <summary>The game holds what was asked for; false where its steps allow only an amount near it.</summary>
+    public bool Reached { get; set; }
+
+    /// <summary>Why it isn't what was asked for, or what the game says of it.</summary>
+    public string? Note { get; set; }
+}

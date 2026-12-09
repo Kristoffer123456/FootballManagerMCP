@@ -86,6 +86,39 @@ public static class ContractsTools
         return await response.ReadContentOrError();
     }
 
+    [McpServerTool(Name = "set_contract_talks_terms", Destructive = false, OpenWorld = false)]
+    [Description("Change the contract on the table in a player's contract talks with the user's club in their running " +
+                 "Football Manager 27 save, once the talks are under way at the contract stage (get_contract_talks shows " +
+                 "stage Contract): the wage per year, the length (one get_contract_talks lists), the loyalty bonus and " +
+                 "the agent fee; terms left out stay as they are. With apply=true the tool changes them in the game as " +
+                 "the talks' editors do, without opening the talks. Nothing is sent to his agent: " +
+                 "press_contract_talks_button sends the contract (\"Foreslå vilkår\" or \"Sluttfør avtale\") once the " +
+                 "user agrees to it. Amounts go the game's own steps (as its + and - buttons, e.g. Kr 5 000 for a wage " +
+                 "near Kr 350 000, Kr 250 000 near Kr 5 mill), so one between them ends at the nearest and the change " +
+                 "says so. Never apply without the user's explicit agreement to this player and these terms. Without " +
+                 "apply it's a dry run: the changes planned and the talks now. Returns playerId, name, applied, changes " +
+                 "(term, before, requested, after, reached, note), talks (as get_contract_talks returns them, after the " +
+                 "change) and notes. 400 with the reason when the talks aren't under way at the contract stage, no term " +
+                 "is given, or the length isn't offered (nothing changed); 404 when no list the tools read holds him; " +
+                 "503 when the game isn't running." + Guarded)]
+    public static async Task<string> SetContractTalksTerms(
+        IHttpClientFactory httpFactory,
+        [Description("The player's FM id, as get_squad, the scouting tools or search_database list it.")] int playerId,
+        [Description("The wage per year in the save's currency, as a whole number (e.g. 340000 for Kr 340 000 p/å).")]
+        long? wage = null,
+        [Description("One of the lengths get_contract_talks lists, whole or by its start (e.g. \"3 år\").")]
+        string? length = null,
+        [Description("The loyalty bonus in the save's currency, as a whole number.")] long? loyaltyBonus = null,
+        [Description("The agent fee in the save's currency, as a whole number.")] long? agentFee = null,
+        [Description("false (default) for a dry run; true changes the terms in the game.")] bool apply = false)
+    {
+        var http = httpFactory.CreateClient("FootballManagerApi");
+        var response = await http.PostAsJsonAsync(
+            $"/api/v1/contracts/{playerId}/talks/terms?apply={(apply ? "true" : "false")}",
+            new { wage, length, loyaltyBonus, agentFee });
+        return await response.ReadContentOrError();
+    }
+
     // What an apply returns, the same for the three contract tools.
     private const string Outcome =
         "applied is No (dry run), Yes, or Partial: the entry was picked (or may have been) but the game's dialog wasn't " +
