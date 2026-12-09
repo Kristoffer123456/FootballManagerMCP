@@ -215,3 +215,45 @@ internal sealed class BridgeComponentStateDto
     public bool? IsDisabled { get; set; }
     public string? InvalidOrDisabledReason { get; set; }
 }
+
+/// <summary>A bonus or clause in the contract with its editor: its amount's steps and presets, its conditions.</summary>
+internal sealed class BridgeAddOnEditorDto
+{
+    [JsonPropertyName(ContractTalksConstants.AddOnName)]
+    public string? Name { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnCash)]
+    public BridgeValuePairDto? Cash { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnNumber)]
+    public BridgeValuePairDto? Number { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnCanBeRemoved)]
+    public bool? CanBeRemoved { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnPossibleCash)]
+    public BridgeCashStepsDto? CashSteps { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.AddOnPossibleNumbers)]
+    public List<BridgeNumberOptionDto?>? Numbers { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.ComponentState)]
+    public BridgeComponentStateDto? State { get; set; }
+}
+
+/// <summary>A condition a bonus or clause can be set to, as its dropdown lists it (greyed out: the one it has).</summary>
+internal sealed class BridgeNumberOptionDto
+{
+    public BridgeValuePairDto? RowData { get; set; }
+    public bool? Disabled { get; set; }
+}
+
+/// <summary>The bonuses and clauses the talks list to be added.</summary>
+internal sealed class BridgeAddOnOffersDto
+{
+    [JsonPropertyName(ContractTalksConstants.BonusesCanAdd)]
+    public List<BridgeLabelDto?>? BonusesCanAdd { get; set; }
+
+    [JsonPropertyName(ContractTalksConstants.ClausesCanAdd)]
+    public List<BridgeLabelDto?>? ClausesCanAdd { get; set; }
+}

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Domain.Contracts;
@@ -13,7 +14,7 @@ namespace FootballManager.Infrastructure.Clients;
 // reaches him: the game's two edit sessions (promises, contract), built for the user's club; reading opens nothing.
 // Pressing an agent's button opens the talks' panel from his menu, finds the button in the panel's /ui tree by its
 // label and presses it with /click, as TransferBridgeClient does the offer panel's; /closepanel closes it again.
-internal sealed class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces places, IScoutingEditorGameClient players)
+internal sealed partial class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces places, IScoutingEditorGameClient players)
     : IContractTalksGameClient
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(300);
@@ -144,40 +145,281 @@ internal sealed class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces
             Kind = kind,
             Identifier = id,
             Value = inGameUnit,
-            Amount = amount,
+            Amount = ShownAmount(value.DisplayValue) ?? amount,
             Shown = value.DisplayValue,
             CanRaise = steps.CanIncrementValue == true,
             CanLower = steps.CanDecrementValue == true,
             Editable = Read<bool?>(record.Values, paths[4]) != true && state?.IsDisabled != true,
             Warning = Blank(state?.InvalidOrDisabledReason),
-            Presets = (steps.IntervalValues ?? [])
-                .Where(preset => preset?.PropertyValue is not null)
-                .Select(preset => new ContractCashPreset { Value = preset!.PropertyValue!.Value, Shown = preset.DisplayValue })
-                .ToList()
+            Presets = PresetsOf(steps)
         };
     }
 
     public async Task SelectCashPresetAsync(
         int playerId, ContractCashTerm term, long preset, CancellationToken cancellationToken = default)
     {
-        var (property, component) = ContractTalksConstants.CashTermOf(term.Kind);
+        BridgeQuery target;
+        string property;
+        string presets;
+
+        if (term.AddOn is { } index)
+        {
+            target = await AddOnAsync(playerId, index, cancellationToken);
+            (property, presets) = (ContractTalksConstants.AddOnCash, ContractTalksConstants.AddOnCashPresets);
+        }
+        else
+        {
+            var (termProperty, component) = ContractTalksConstants.CashTermOf(term.Kind);
+            target = await SessionAsync(playerId, cancellationToken);
+            (property, presets) = (termProperty, $"{component}.{ContractTalksConstants.CashPresets}");
+        }
 
         await bridge.WriteAsync<JsonElement>(
-            (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.SetEndpoint,
+            target.ToWrite(ContractTalksConstants.SetEndpoint,
                 ("path", property),
-                ("value", $"@{component}.{ContractTalksConstants.CashPresets}[PropertyValue={Format(preset)}]")),
+                ("value", $"@{presets}[PropertyValue={Format(preset)}]")),
             cancellationToken);
     }
 
+    // A money term's + and - carry its editor's id; a bonus's or clause's target it and carry nothing.
     public async Task StepCashTermAsync(
         int playerId, ContractCashTerm term, bool raise, CancellationToken cancellationToken = default)
     {
+        var step = ("event", raise ? ContractTalksConstants.RaiseEvent : ContractTalksConstants.LowerEvent);
+
+        await bridge.WriteAsync<JsonElement>(
+            term.AddOn is { } index
+                ? (await AddOnAsync(playerId, index, cancellationToken)).ToWrite(ContractTalksConstants.NativeEndpoint,
+                    step, ("data", ContractTalksConstants.NoData), ("template", "none"))
+                : (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.NativeEndpoint,
+                    step, ("field", $"Data:u:{Format(term.Identifier)}"), ("template", "none")),
+            cancellationToken);
+    }
+
+    public async Task<List<ContractAddOnEditor>?> ReadAddOnsAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        if (await PlaceOfAsync(playerId, cancellationToken) is not { } place)
+        {
+            return null;
+        }
+
+        var list = await bridge.GetListAsync<BridgeAddOnEditorDto>(
+            ForClub(place.ReadList($"{ContractTalksConstants.ContractSession}.{ContractTalksConstants.AddOns}"))
+                .Props(ContractTalksConstants.AddOnEditorProperties),
+            cancellationToken);
+
+        if (!list.ItemsSent || list.Items.Any(item => item.Pending is { Count: > 0 } || item.Errors is { Count: > 0 }))
+        {
+            throw new GameUnavailableException("The game didn't answer the contract's bonuses and clauses in time (it may be busy).");
+        }
+
+        return list.Items.Select((item, index) => AddOnEditorOf(item.Values, index)).ToList();
+    }
+
+    public async Task<List<ContractAddOnOffer>> ReadAddOnOffersAsync(int playerId, CancellationToken cancellationToken = default)
+    {
+        return (await OfferRowsAsync(playerId, cancellationToken)).Select(row => row.Offer).ToList();
+    }
+
+    // The offer is found again where the dropdown holds it now, and its row sent.
+    public async Task AddAddOnAsync(int playerId, ContractAddOnOffer offer, CancellationToken cancellationToken = default)
+    {
+        var row = (await OfferRowsAsync(playerId, cancellationToken))
+            .FirstOrDefault(candidate => candidate.Offer.IsClause == offer.IsClause && candidate.Offer.Label == offer.Label);
+
+        if (row.Offer is null)
+        {
+            throw new GameRejectedException($"The talks no longer offer '{offer.Label}' to be added.");
+        }
+
         await bridge.WriteAsync<JsonElement>(
             (await SessionAsync(playerId, cancellationToken)).ToWrite(ContractTalksConstants.NativeEndpoint,
-                ("event", raise ? ContractTalksConstants.RaiseEvent : ContractTalksConstants.LowerEvent),
-                ("field", $"Data:u:{Format(term.Identifier)}"),
+                ("event", offer.IsClause ? ContractTalksConstants.AddClauseEvent : ContractTalksConstants.AddBonusEvent),
+                ("field", $"Data:{row.Row}"),
                 ("template", "none")),
             cancellationToken);
+    }
+
+    public async Task RemoveAddOnAsync(int playerId, ContractAddOnEditor addOn, CancellationToken cancellationToken = default)
+    {
+        await bridge.WriteAsync<JsonElement>(
+            (await AddOnAsync(playerId, addOn.Index, cancellationToken)).ToWrite(ContractTalksConstants.NativeEndpoint,
+                ("event", ContractTalksConstants.RemoveAddOnEvent),
+                ("data", ContractTalksConstants.NoData),
+                ("template", "none")),
+            cancellationToken);
+    }
+
+    public async Task SetAddOnConditionAsync(
+        int playerId, ContractAddOnEditor addOn, long condition, CancellationToken cancellationToken = default)
+    {
+        await bridge.WriteAsync<JsonElement>(
+            (await AddOnAsync(playerId, addOn.Index, cancellationToken)).ToWrite(ContractTalksConstants.SetEndpoint,
+                ("path", ContractTalksConstants.AddOnNumber),
+                ("value", $"@{ContractTalksConstants.AddOnPossibleNumbers}[PropertyValue={Format(condition)}].RowData")),
+            cancellationToken);
+    }
+
+    // A bonus or clause by its place in the contract's list, which the writes to it address.
+    private async Task<BridgeQuery> AddOnAsync(int playerId, int index, CancellationToken cancellationToken)
+    {
+        var place = await PlaceOfAsync(playerId, cancellationToken)
+                    ?? throw new GameUnavailableException("The player is no longer in any list the tools read.");
+        return ForClub(place.ReadAt($"{ContractTalksConstants.ContractSession}.{ContractTalksConstants.AddOns}[{Format(index)}]"));
+    }
+
+    private static ContractAddOnEditor AddOnEditorOf(BridgeAddOnEditorDto addOn, int index)
+    {
+        var steps = addOn.CashSteps;
+        ContractCashTerm? cash = null;
+
+        if (addOn.Cash?.PropertyValue is { } value && steps?.ForeignValue?.PropertyValue is { } amount)
+        {
+            cash = new ContractCashTerm
+            {
+                Kind = ContractCashTermKind.AddOn,
+                AddOn = index,
+                Value = value,
+                Amount = ShownAmount(addOn.Cash.DisplayValue) ?? amount,
+                Shown = addOn.Cash.DisplayValue,
+                CanRaise = steps.CanIncrementValue == true,
+                CanLower = steps.CanDecrementValue == true,
+                Editable = addOn.State?.IsDisabled != true,
+                Warning = Blank(addOn.State?.InvalidOrDisabledReason),
+                Presets = PresetsOf(steps)
+            };
+        }
+
+        return new ContractAddOnEditor
+        {
+            Index = index,
+            Name = addOn.Name ?? "",
+            Condition = Blank(addOn.Number?.DisplayValue),
+            CanBeRemoved = addOn.CanBeRemoved == true,
+            Cash = cash,
+            Conditions = (addOn.Numbers ?? [])
+                .Select(option => option?.RowData)
+                .Where(row => row?.PropertyValue is not null)
+                .Select(row => new ContractAddOnCondition { Value = row!.PropertyValue!.Value, Shown = row.DisplayValue })
+                .ToList()
+        };
+    }
+
+    private static List<ContractCashPreset> PresetsOf(BridgeCashStepsDto steps)
+    {
+        return (steps.IntervalValues ?? [])
+            .Where(preset => preset?.PropertyValue is not null)
+            .Select(preset => new ContractCashPreset
+            {
+                Value = preset!.PropertyValue!.Value, Shown = preset.DisplayValue, Amount = ShownAmount(preset.DisplayValue)
+            })
+            .ToList();
+    }
+
+    // The amount a money term shows when it is written out in full ("Kr 745 000 p/å", "Kr 0"); null when it is shortened
+    // ("Kr 1,2 mill.", "€1.5M") or holds more than one number. A preset can leave what the game shows apart from the
+    // amount its steps reckon with, and the shown one is what the contract holds to the user.
+    internal static long? ShownAmount(string? shown)
+    {
+        if (string.IsNullOrWhiteSpace(shown) || ShortenedAmount().IsMatch(shown))
+        {
+            return null;
+        }
+
+        var numbers = WrittenAmount().Matches(shown);
+        return numbers.Count == 1 && long.TryParse(DigitsOnly().Replace(numbers[0].Value, ""), out var amount) ? amount : null;
+    }
+
+    [GeneratedRegex(@"\d[.,]\d|\d\s*(?:k|m|bn|mill|mrd)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ShortenedAmount();
+
+    [GeneratedRegex(@"\d{1,3}(?:[ \u00A0\u202F]\d{3})*|\d+")]
+    private static partial Regex WrittenAmount();
+
+    [GeneratedRegex(@"\D")]
+    private static partial Regex DigitsOnly();
+
+    // The bonuses and clauses the talks list to be added, each with the path to the dropdown row picking it sends.
+    private async Task<List<(ContractAddOnOffer Offer, string Row)>> OfferRowsAsync(int playerId, CancellationToken cancellationToken)
+    {
+        var record = await bridge.GetRecordAsync<BridgeAddOnOffersDto>(
+            (await SessionAsync(playerId, cancellationToken)).Props(ContractTalksConstants.AddOnOfferProperties), cancellationToken);
+
+        if (record.Pending is { Count: > 0 } || record.Errors is { Count: > 0 })
+        {
+            throw new GameUnavailableException("The game didn't answer the bonuses and clauses that can be added in time (it may be busy).");
+        }
+
+        return OfferRows(record.Values.BonusesCanAdd, ContractTalksConstants.BonusesCanAdd, isClause: false)
+            .Concat(OfferRows(record.Values.ClausesCanAdd, ContractTalksConstants.ClausesCanAdd, isClause: true))
+            .ToList();
+    }
+
+    // A dropdown's top entries are found by their label, the entries of a group below them by their place in it.
+    internal static IEnumerable<(ContractAddOnOffer Offer, string Row)> OfferRows(
+        IEnumerable<BridgeLabelDto?>? entries, string list, bool isClause)
+    {
+        foreach (var entry in entries ?? [])
+        {
+            var top = (entry?.RowData ?? entry)?.DisplayValue;
+
+            if (entry is null || string.IsNullOrWhiteSpace(top))
+            {
+                continue;
+            }
+
+            foreach (var row in OfferRows(entry, $"@{list}[DisplayValue={top}]", null, false, null, isClause))
+            {
+                yield return row;
+            }
+        }
+    }
+
+    // An entry, or the entries of the group it is, labelled as Labels does; greyed-out ones too, with the game's reason
+    // (theirs, or their group's).
+    private static IEnumerable<(ContractAddOnOffer Offer, string Row)> OfferRows(
+        BridgeLabelDto entry, string at, string? group, bool disabled, string? hint, bool isClause)
+    {
+        var shown = entry.RowData ?? entry;
+        var children = entry.ChildList ?? shown.ChildList;
+        disabled |= entry.Disabled == true;
+        hint = (entry.Disabled == true ? Blank(entry.Hint) : null) ?? hint;
+
+        if (children is { Count: > 0 })
+        {
+            var below = entry.ChildList is not null ? $"{at}.ChildList" : $"{at}.RowData.ChildList";
+
+            for (var place = 0; place < children.Count; place++)
+            {
+                if (children[place] is not { } child)
+                {
+                    continue;
+                }
+
+                foreach (var row in OfferRows(child, $"{below}.{Format(place)}", shown.DisplayValue, disabled, hint, isClause))
+                {
+                    yield return row;
+                }
+            }
+
+            yield break;
+        }
+
+        if (string.IsNullOrWhiteSpace(shown.DisplayValue))
+        {
+            yield break;
+        }
+
+        var offer = new ContractAddOnOffer
+        {
+            Label = group is null ? shown.DisplayValue : $"{group}: {shown.DisplayValue}",
+            IsClause = isClause,
+            Disabled = disabled,
+            Hint = disabled ? hint : null
+        };
+
+        // A pick sends the row, its label with its value: the value alone is read as another bonus or clause.
+        yield return (offer, entry.RowData is null ? at : $"{at}.RowData");
     }
 
     public async Task<bool> SetLengthAsync(int playerId, string length, CancellationToken cancellationToken = default)

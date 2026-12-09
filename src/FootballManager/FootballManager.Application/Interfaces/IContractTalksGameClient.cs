@@ -32,11 +32,32 @@ public interface IContractTalksGameClient
     /// </summary>
     Task<ContractCashTerm?> ReadCashTermAsync(int playerId, ContractCashTermKind kind, CancellationToken cancellationToken = default);
 
-    /// <summary>Sets the term to one of the game's presets (its dropdown), given in the game's own unit.</summary>
+    /// <summary>
+    /// Sets the term to one of the game's presets (its dropdown), given in the game's own unit. A bonus's or clause's
+    /// amount is the one at its place in the list (<see cref="ContractCashTerm.AddOn"/>).
+    /// </summary>
     Task SelectCashPresetAsync(int playerId, ContractCashTerm term, long preset, CancellationToken cancellationToken = default);
 
     /// <summary>Raises or lowers the term one step, as its + or - button does.</summary>
     Task StepCashTermAsync(int playerId, ContractCashTerm term, bool raise, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The bonuses and clauses of the contract on the table, in the game's order, as their editors hold them; null when
+    /// no list the tools read holds him.
+    /// </summary>
+    Task<List<ContractAddOnEditor>?> ReadAddOnsAsync(int playerId, CancellationToken cancellationToken = default);
+
+    /// <summary>The bonuses and clauses the talks list to be added, greyed-out ones included (with the game's reason).</summary>
+    Task<List<ContractAddOnOffer>> ReadAddOnOffersAsync(int playerId, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds the bonus or clause to the contract, as picking it in "Legg til bonus" or "Legg til klausul" does.</summary>
+    Task AddAddOnAsync(int playerId, ContractAddOnOffer offer, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the bonus or clause at that place in the list, as its bin button does.</summary>
+    Task RemoveAddOnAsync(int playerId, ContractAddOnEditor addOn, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the bonus's or clause's condition to one it offers (given in the game's unit), as its dropdown does.</summary>
+    Task SetAddOnConditionAsync(int playerId, ContractAddOnEditor addOn, long condition, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sets the contract's length to the one the talks offer with that label, as their dropdown does. False when they

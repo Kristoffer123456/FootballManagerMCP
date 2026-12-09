@@ -205,7 +205,10 @@ public enum ContractCashTermKind
 {
     Wage,
     LoyaltyBonus,
-    AgentFee
+    AgentFee,
+
+    /// <summary>A bonus's or clause's amount (its editor in the contract's list of them).</summary>
+    AddOn
 }
 
 /// <summary>
@@ -216,13 +219,20 @@ public class ContractCashTerm
 {
     public ContractCashTermKind Kind { get; set; }
 
-    /// <summary>The game's id for the editor, which its + and - carry.</summary>
+    /// <summary>The game's id for the editor, which its + and - carry (none for a bonus's or clause's).</summary>
     public uint Identifier { get; set; }
+
+    /// <summary>For a bonus's or clause's amount: its place in the contract's list of them, as last read.</summary>
+    public int? AddOn { get; set; }
 
     /// <summary>The term in the game's own unit, which its presets are given in.</summary>
     public long Value { get; set; }
 
-    /// <summary>The term in the user's currency, as the talks show it (a wage per year).</summary>
+    /// <summary>
+    /// The term in the user's currency, as the talks show it (a wage per year). Where the game writes it out that is
+    /// the amount it shows: one a preset gave can stand apart from the amount its steps reckon with (Kr 745 000 shown,
+    /// Kr 740 000 to the steps).
+    /// </summary>
     public long Amount { get; set; }
 
     /// <summary>As the talks show it, e.g. "Kr 1 350 000 p/å".</summary>
@@ -243,8 +253,14 @@ public class ContractCashTerm
 
 public class ContractCashPreset
 {
+    /// <summary>In the game's own unit.</summary>
     public long Value { get; set; }
+
+    /// <summary>As the game shows it, e.g. "Kr 745 000 p/å".</summary>
     public string? Shown { get; set; }
+
+    /// <summary>The amount it shows, in the user's currency; null when it isn't written out.</summary>
+    public long? Amount { get; set; }
 }
 
 /// <summary>The terms the user wants in the contract on the table; those left out stay as they are.</summary>
@@ -258,6 +274,75 @@ public class ContractTermsRequest
 
     public long? LoyaltyBonus { get; set; }
     public long? AgentFee { get; set; }
+
+    /// <summary>Bonuses and clauses to add, remove or change, in this order.</summary>
+    public List<ContractAddOnRequest> AddOns { get; set; } = [];
+}
+
+/// <summary>One bonus or clause to add to the contract on the table, remove from it, or change in it.</summary>
+public class ContractAddOnRequest
+{
+    /// <summary>
+    /// As get_contract_talks shows it: one in the contract ("Kampbonus", or "Lønn etter antall ligakamper: 10 kamper"
+    /// where two share a name), or one that can be added ("Assistbonus", "Målbonus på sesongbasis: 5 mål").
+    /// </summary>
+    public required string Name { get; set; }
+
+    /// <summary>add, remove or change (the default).</summary>
+    public string? Action { get; set; }
+
+    /// <summary>Its amount, in the user's currency.</summary>
+    public long? Amount { get; set; }
+
+    /// <summary>Its condition, one the game offers for it (e.g. "15 %" for a yearly wage rise).</summary>
+    public string? Condition { get; set; }
+}
+
+/// <summary>
+/// One bonus or clause of the contract on the table, as the talks' editor holds it: its amount's editor, the conditions
+/// it can be set to, and its place in the game's list, which the writes address.
+/// </summary>
+public class ContractAddOnEditor
+{
+    /// <summary>Its place in the game's list as read; it shifts as bonuses and clauses come and go.</summary>
+    public int Index { get; set; }
+
+    public required string Name { get; set; }
+
+    /// <summary>Its condition as the talks show it, e.g. "10 kamper" or "10 %".</summary>
+    public string? Condition { get; set; }
+
+    public bool CanBeRemoved { get; set; }
+
+    /// <summary>Its amount's editor; null for one without an amount (a yearly wage rise is a percentage).</summary>
+    public ContractCashTerm? Cash { get; set; }
+
+    /// <summary>The conditions the game lets it be set to, its own included.</summary>
+    public List<ContractAddOnCondition> Conditions { get; set; } = [];
+}
+
+public class ContractAddOnCondition
+{
+    /// <summary>The condition in the game's own unit (games, goals, a percentage).</summary>
+    public long Value { get; set; }
+
+    public string? Shown { get; set; }
+}
+
+/// <summary>A bonus or clause the talks list to be added (greyed out or not).</summary>
+public class ContractAddOnOffer
+{
+    /// <summary>As get_contract_talks lists it: "Assistbonus", or "group: entry" for a group's entry.</summary>
+    public required string Label { get; set; }
+
+    /// <summary>A clause (the talks' "Legg til klausul"), else a bonus ("Legg til bonus").</summary>
+    public bool IsClause { get; set; }
+
+    /// <summary>Greyed out in the game: already in the contract, or not allowed with what is.</summary>
+    public bool Disabled { get; set; }
+
+    /// <summary>Why the game greys it out.</summary>
+    public string? Hint { get; set; }
 }
 
 /// <summary>The contract terms changed in a player's talks, or what would change (a dry run). Nothing is sent to his agent.</summary>
@@ -279,15 +364,16 @@ public class ContractTermsChange
 
 public class ContractTermChange
 {
-    /// <summary>wage, length, loyaltyBonus or agentFee.</summary>
+    /// <summary>wage, length, loyaltyBonus or agentFee; or a bonus or clause, by its label (e.g. "Assistbonus").</summary>
     public required string Term { get; set; }
 
+    /// <summary>The term as it was; null for a bonus or clause that wasn't in the contract.</summary>
     public string? Before { get; set; }
 
-    /// <summary>What the user asked for.</summary>
+    /// <summary>What the user asked for: an amount, a length or a condition; for a bonus or clause also add or remove.</summary>
     public required string Requested { get; set; }
 
-    /// <summary>What the game holds after the change; null for a dry run.</summary>
+    /// <summary>What the game holds after the change; null for a dry run, or for a bonus or clause no longer in it.</summary>
     public string? After { get; set; }
 
     /// <summary>The game holds what was asked for; false where its steps allow only an amount near it.</summary>

@@ -18,7 +18,7 @@ public class ContractTermsChangeResponse
 
 public class ContractTermChangeResponse
 {
-    /// <summary>wage, length, loyaltyBonus or agentFee.</summary>
+    /// <summary>wage, length, loyaltyBonus or agentFee; or a bonus or clause, by its label (e.g. "Assistbonus").</summary>
     public required string Term { get; set; }
 
     public string? Before { get; set; }

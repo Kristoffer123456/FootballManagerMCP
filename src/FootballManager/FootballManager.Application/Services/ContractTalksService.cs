@@ -27,9 +27,10 @@ public interface IContractTalksService
 
     /// <summary>
     /// Changes the contract on the table in talks under way at the contract stage: its wage, length, loyalty bonus and
-    /// agent fee, as the talks' editors in the game do, without opening them. Nothing is sent to his agent. Amounts go
-    /// the game's own steps (its + and - buttons), so one between them ends at the nearest, and the change says so. A
-    /// dry run unless <paramref name="apply"/>; writes go through the save guard.
+    /// agent fee, and its bonuses and clauses (added, removed, their amounts and conditions changed), as the talks'
+    /// editors in the game do, without opening them. Nothing is sent to his agent. Amounts go the game's own steps (its
+    /// + and - buttons), so one between them ends at the nearest, and the change says so. A dry run unless
+    /// <paramref name="apply"/>; writes go through the save guard.
     /// </summary>
     Task<Result<ContractTermsChange>> SetTermsAsync(
         int playerId, ContractTermsRequest request, bool apply, CancellationToken cancellationToken = default);
@@ -38,7 +39,7 @@ public interface IContractTalksService
 // The game keeps a player's talks on his own record, in two parts: the promises he wants agreed before the contract,
 // and the contract. Both answer whether talks are under way or not (then they hold what his agent would open with), so
 // the stage is read from what they hold, and a manager's line in the agent's talk is what shows talks under way.
-public class ContractTalksService(IContractTalksGameClient game, ISaveGuard saveGuard) : IContractTalksService
+public partial class ContractTalksService(IContractTalksGameClient game, ISaveGuard saveGuard) : IContractTalksService
 {
     public async Task<Result<ContractTalksPress>> PressAsync(
         int playerId, string button, bool apply, string? expectedWage = null, string? expectedLength = null,
@@ -180,15 +181,22 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
         int playerId, ContractTermsRequest request, bool apply, CancellationToken cancellationToken = default)
     {
         var amounts = AmountsOf(request).ToList();
+        var addOns = request.AddOns ?? [];
 
-        if (amounts.Count == 0 && string.IsNullOrWhiteSpace(request.Length))
+        if (amounts.Count == 0 && string.IsNullOrWhiteSpace(request.Length) && addOns.Count == 0)
         {
-            return RefuseTerms("Give at least one term to change: wage, length, loyaltyBonus or agentFee. Nothing was changed.");
+            return RefuseTerms("Give at least one term to change: wage, length, loyaltyBonus, agentFee, or a bonus or clause " +
+                               "(addOns). Nothing was changed.");
         }
 
-        if (amounts.Any(amount => amount.Target < 0))
+        if (amounts.Any(amount => amount.Target < 0) || addOns.Any(addOn => addOn.Amount < 0))
         {
             return RefuseTerms("An amount can't be below zero. Nothing was changed.");
+        }
+
+        if (AddOnProblem(addOns) is { } shape)
+        {
+            return RefuseTerms($"{shape} Nothing was changed.");
         }
 
         var read = await GetAsync(playerId, cancellationToken);
@@ -222,6 +230,27 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
                                "Nothing was changed.");
         }
 
+        List<AddOnPlan> plans = [];
+
+        if (addOns.Count > 0)
+        {
+            try
+            {
+                var (planned, problem) = await PlanAddOnsAsync(playerId, addOns, cancellationToken);
+
+                if (problem is not null)
+                {
+                    return RefuseTerms($"{problem} Nothing was changed.");
+                }
+
+                plans = planned;
+            }
+            catch (GameUnavailableException exception)
+            {
+                return Result.Fail<ContractTermsChange>(new GameUnavailableError(exception.Message));
+            }
+        }
+
         var change = new ContractTermsChange { PlayerId = playerId, Name = talks.Name, Talks = talks };
 
         if (!apply)
@@ -235,9 +264,15 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
             {
                 Term = TermName(amount.Kind), Before = ShownOf(talks.Terms, amount.Kind), Requested = AmountText(amount.Target)
             }));
+            change.Changes.AddRange(plans.Select(plan => new ContractTermChange
+            {
+                Term = plan.Label, Before = plan.Before, Requested = plan.Requested
+            }));
             change.Notes.Add("Dry run: nothing was changed. With apply=true the tool changes the terms in the game without " +
-                             "opening the talks. Amounts go the game's own steps, as its + and - buttons do, so one between " +
-                             "them ends at the nearest. Nothing is sent to his agent.");
+                             "opening the talks, bonuses and clauses as the talks' editors add, remove and change them. " +
+                             "Amounts go the game's own steps, as its + and - buttons do, so one between them ends at the " +
+                             "nearest; a bonus or clause added starts at the game's own amount unless one is given. Nothing " +
+                             "is sent to his agent.");
             return Result.Ok(change);
         }
 
@@ -261,7 +296,13 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
 
             foreach (var (kind, target) in amounts)
             {
-                change.Changes.Add(await SetCashAsync(playerId, kind, target, cancellationToken));
+                change.Changes.Add(await SetCashAsync(
+                    playerId, TermName(kind), token => ReadCashAsync(playerId, kind, token), target, cancellationToken));
+            }
+
+            foreach (var plan in plans)
+            {
+                change.Changes.Add(await ApplyAddOnAsync(playerId, plan, cancellationToken));
             }
 
             change.Applied = true;
@@ -342,11 +383,13 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
         return change;
     }
 
+    // A money term, a bonus's or clause's amount among them, read afresh by read after each write.
     private async Task<ContractTermChange> SetCashAsync(
-        int playerId, ContractCashTermKind kind, long target, CancellationToken cancellationToken)
+        int playerId, string termName, Func<CancellationToken, Task<ContractCashTerm>> read, long target,
+        CancellationToken cancellationToken)
     {
-        var term = await ReadCashAsync(playerId, kind, cancellationToken);
-        var change = new ContractTermChange { Term = TermName(kind), Before = term.Shown, Requested = AmountText(target) };
+        var term = await read(cancellationToken);
+        var change = new ContractTermChange { Term = termName, Before = term.Shown, Requested = AmountText(target) };
 
         if (!term.Editable)
         {
@@ -354,8 +397,14 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
         }
         else if (term.Amount != target)
         {
-            term = await NearPresetAsync(playerId, term, target, cancellationToken);
-            term = await StepTowardsAsync(playerId, term, target, cancellationToken);
+            term = await NearPresetAsync(playerId, term, target, read, cancellationToken);
+            term = await StepTowardsAsync(playerId, term, target, read, cancellationToken);
+
+            // The steps leave a preset's amount behind once they start, so one may still be nearer than where they end.
+            if (term.Amount != target && term.Amount > 0)
+            {
+                term = await NearPresetAsync(playerId, term, target, read, cancellationToken);
+            }
         }
 
         change.After = term.Shown;
@@ -382,10 +431,12 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
                ?? throw new GameUnavailableException($"The game didn't answer the contract's {TermName(kind)}.");
     }
 
-    // The game's preset nearest the target, when it is nearer than where the term stands. Presets are in the game's
-    // own unit, so their amounts are reckoned at the rate the term itself shows (which needs it above zero).
+    // The game's preset nearest the target, when it is nearer than where the term stands. A preset is taken at the
+    // amount it shows; one that doesn't show it written out is reckoned from the game's own unit at the rate the term
+    // itself shows (which needs it above zero).
     private async Task<ContractCashTerm> NearPresetAsync(
-        int playerId, ContractCashTerm term, long target, CancellationToken cancellationToken)
+        int playerId, ContractCashTerm term, long target, Func<CancellationToken, Task<ContractCashTerm>> read,
+        CancellationToken cancellationToken)
     {
         if (term.Value <= 0 || term.Amount <= 0)
         {
@@ -397,7 +448,7 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
             }
 
             await game.SelectCashPresetAsync(playerId, term, lowest.Value, cancellationToken);
-            term = await ReadCashAsync(playerId, term.Kind, cancellationToken);
+            term = await read(cancellationToken);
 
             if (term.Value <= 0 || term.Amount <= 0)
             {
@@ -406,21 +457,25 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
         }
 
         var rate = (double)term.Amount / term.Value;
-        var nearest = term.Presets.MinBy(preset => Math.Abs(preset.Value * rate - target));
+        double AmountOf(ContractCashPreset preset) => preset.Amount ?? preset.Value * rate;
+        var nearest = term.Presets.MinBy(preset => Math.Abs(AmountOf(preset) - target));
 
         if (nearest is null || nearest.Value == term.Value
-                            || Math.Abs(nearest.Value * rate - target) >= Math.Abs(term.Amount - target))
+                            || Math.Abs(AmountOf(nearest) - target) >= Math.Abs(term.Amount - target))
         {
             return term;
         }
 
         await game.SelectCashPresetAsync(playerId, term, nearest.Value, cancellationToken);
-        return await ReadCashAsync(playerId, term.Kind, cancellationToken);
+        return await read(cancellationToken);
     }
 
-    // As the + and - buttons go, one step at a time; past the target, back to the nearer of the two.
+    // As the + and - buttons go, one step at a time; past the target, back to the nearer of the two. A step back lands
+    // on the game's steps, so from an amount off them (one the game gave a bonus as it was added) it can go further back
+    // than where it came from: then it goes forward again.
     private async Task<ContractCashTerm> StepTowardsAsync(
-        int playerId, ContractCashTerm term, long target, CancellationToken cancellationToken)
+        int playerId, ContractCashTerm term, long target, Func<CancellationToken, Task<ContractCashTerm>> read,
+        CancellationToken cancellationToken)
     {
         for (var step = 0; step < MaxSteps && term.Amount != target; step++)
         {
@@ -432,7 +487,7 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
             }
 
             await game.StepCashTermAsync(playerId, term, raise, cancellationToken);
-            var next = await ReadCashAsync(playerId, term.Kind, cancellationToken);
+            var next = await read(cancellationToken);
 
             if (next.Amount == term.Amount)
             {
@@ -447,7 +502,15 @@ public class ContractTalksService(IContractTalksGameClient game, ISaveGuard save
                 }
 
                 await game.StepCashTermAsync(playerId, next, !raise, cancellationToken);
-                return await ReadCashAsync(playerId, term.Kind, cancellationToken);
+                var back = await read(cancellationToken);
+
+                if (Math.Abs(back.Amount - target) <= Math.Abs(next.Amount - target))
+                {
+                    return back;
+                }
+
+                await game.StepCashTermAsync(playerId, back, raise, cancellationToken);
+                return await read(cancellationToken);
             }
 
             term = next;

@@ -70,7 +70,16 @@ public class ContractsController(
     {
         var terms = new ContractTermsRequest
         {
-            Wage = request.Wage, Length = request.Length, LoyaltyBonus = request.LoyaltyBonus, AgentFee = request.AgentFee
+            Wage = request.Wage,
+            Length = request.Length,
+            LoyaltyBonus = request.LoyaltyBonus,
+            AgentFee = request.AgentFee,
+            AddOns = (request.AddOns ?? [])
+                .Select(addOn => new ContractAddOnRequest
+                {
+                    Name = addOn.Name ?? "", Action = addOn.Action, Amount = addOn.Amount, Condition = addOn.Condition
+                })
+                .ToList()
         };
 
         var result = await talksService.SetTermsAsync(playerId, terms, apply, cancellationToken);

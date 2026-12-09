@@ -14,4 +14,26 @@ public class TalksTermsRequest
 
     /// <summary>An agent fee, in the user's currency.</summary>
     public long? AgentFee { get; set; }
+
+    /// <summary>Bonuses and clauses to add, remove or change, in this order.</summary>
+    public List<TalksAddOnRequest>? AddOns { get; set; }
+}
+
+/// <summary>One bonus or clause to add to the contract on the table, remove from it, or change in it.</summary>
+public class TalksAddOnRequest
+{
+    /// <summary>
+    /// As get_contract_talks shows it: one in the contract ("Kampbonus", "Lønn etter antall ligakamper: 10 kamper" where
+    /// two share a name) or one it lists to add ("Assistbonus", "Målbonus på sesongbasis: 5 mål").
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>add, remove or change (the default).</summary>
+    public string? Action { get; set; }
+
+    /// <summary>Its amount, in the user's currency.</summary>
+    public long? Amount { get; set; }
+
+    /// <summary>Its condition, one the game offers for it, e.g. "15 %".</summary>
+    public string? Condition { get; set; }
 }

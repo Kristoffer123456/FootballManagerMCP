@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 using ModelContextProtocol.Server;
 
 namespace McpServer.Tools;
@@ -90,16 +91,22 @@ public static class ContractsTools
     [Description("Change the contract on the table in a player's contract talks with the user's club in their running " +
                  "Football Manager 27 save, once the talks are under way at the contract stage (get_contract_talks shows " +
                  "stage Contract): the wage per year, the length (one get_contract_talks lists), the loyalty bonus and " +
-                 "the agent fee; terms left out stay as they are. With apply=true the tool changes them in the game as " +
-                 "the talks' editors do, without opening the talks. Nothing is sent to his agent: " +
+                 "the agent fee, and the bonuses and clauses (addOns: added from those get_contract_talks lists as " +
+                 "bonusesCanAdd and clausesCanAdd, removed, or their amount or condition changed); terms left out stay " +
+                 "as they are. With apply=true the tool changes them in the game as the talks' editors do, without " +
+                 "opening the talks. Nothing is sent to his agent: " +
                  "press_contract_talks_button sends the contract (\"Foreslå vilkår\" or \"Sluttfør avtale\") once the " +
                  "user agrees to it. Amounts go the game's own steps (as its + and - buttons, e.g. Kr 5 000 for a wage " +
                  "near Kr 350 000, Kr 250 000 near Kr 5 mill), so one between them ends at the nearest and the change " +
-                 "says so. Never apply without the user's explicit agreement to this player and these terms. Without " +
+                 "says so; a bonus or clause added starts at the game's own amount unless one is given. Every bonus " +
+                 "or clause asked for is found before anything is changed. Never apply without the user's explicit " +
+                 "agreement to this player and these terms. Without " +
                  "apply it's a dry run: the changes planned and the talks now. Returns playerId, name, applied, changes " +
                  "(term, before, requested, after, reached, note), talks (as get_contract_talks returns them, after the " +
-                 "change) and notes. 400 with the reason when the talks aren't under way at the contract stage, no term " +
-                 "is given, or the length isn't offered (nothing changed); 404 when no list the tools read holds him; " +
+                 "change) and notes; a bonus or clause's term is its label. 400 with the reason when the talks aren't " +
+                 "under way at the contract stage, no term is given, the length isn't offered, or a bonus or clause " +
+                 "can't be found, added, removed or given that condition (nothing changed); 404 when no list the tools " +
+                 "read holds him; " +
                  "503 when the game isn't running." + Guarded)]
     public static async Task<string> SetContractTalksTerms(
         IHttpClientFactory httpFactory,
@@ -110,13 +117,41 @@ public static class ContractsTools
         string? length = null,
         [Description("The loyalty bonus in the save's currency, as a whole number.")] long? loyaltyBonus = null,
         [Description("The agent fee in the save's currency, as a whole number.")] long? agentFee = null,
+        [Description("Bonuses and clauses to add, remove or change, done in this order, e.g. " +
+                     "[{\"name\": \"Assistbonus\", \"action\": \"add\", \"amount\": 20000}, " +
+                     "{\"name\": \"Rent bur-bonus\", \"action\": \"remove\"}, " +
+                     "{\"name\": \"Årlig lønnsøkning\", \"condition\": \"15 %\"}].")]
+        List<ContractAddOnChange>? addOns = null,
         [Description("false (default) for a dry run; true changes the terms in the game.")] bool apply = false)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
         var response = await http.PostAsJsonAsync(
             $"/api/v1/contracts/{playerId}/talks/terms?apply={(apply ? "true" : "false")}",
-            new { wage, length, loyaltyBonus, agentFee });
+            new { wage, length, loyaltyBonus, agentFee, addOns });
         return await response.ReadContentOrError();
+    }
+
+    /// <summary>One bonus or clause to add to the contract on the table, remove from it, or change in it.</summary>
+    public sealed class ContractAddOnChange
+    {
+        [Description("As get_contract_talks shows it: one in the contract's addOns (\"Kampbonus\"; with its condition " +
+                     "where two share a name, \"Lønn etter antall ligakamper: 10 kamper\") or one it lists to add " +
+                     "(\"Assistbonus\", \"Målbonus på sesongbasis: 5 mål\").")]
+        [JsonPropertyName("name")]
+        public required string Name { get; set; }
+
+        [Description("add, remove or change (the default).")]
+        [JsonPropertyName("action")]
+        public string? Action { get; set; }
+
+        [Description("Its amount in the save's currency, as a whole number; the game's own steps apply.")]
+        [JsonPropertyName("amount")]
+        public long? Amount { get; set; }
+
+        [Description("Its condition, one the game offers for it (e.g. \"15 %\" for a yearly wage rise; a group's entry " +
+                     "to add can also be named by the group with the entry as condition).")]
+        [JsonPropertyName("condition")]
+        public string? Condition { get; set; }
     }
 
     // What an apply returns, the same for the three contract tools.

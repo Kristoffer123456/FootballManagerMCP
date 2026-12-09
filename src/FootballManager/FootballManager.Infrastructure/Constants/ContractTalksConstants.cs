@@ -105,6 +105,28 @@ internal static class ContractTalksConstants
     public const string ComponentHidden = "IsHidden";
     public const string LengthOptions = LengthComponent + ".PossibleValues";
 
+    // Bonuses and clauses, as the talks' editors change them. Each in the session's AddOnList is its own editor: its
+    // + and - and bin button send EventFmxIncrementCashValue, EventFmxDecrementCashValue and EventFmxRemoveAddOn with it
+    // as the target and no data; its amount takes a preset of its own (AddOnPossibleCashValues), its condition one of
+    // its offered values (AddOnPossibleNumericValues). Picking one in "Legg til bonus" or "Legg til klausul" sends
+    // EventFmxAddContractBonus or EventFmxAddContractClause to the session with the dropdown's row (its RowData, label
+    // and value; the value alone added a release clause instead). Tried on 09/12/2026 on the test save with Torjus
+    // Østervold Mellingen without the panel open: Kampbonus removed and added again, its amount set to a preset and
+    // stepped down, "Lønn etter antall ligakamper: 15 kamper" added and removed, "Årlig lønnsøkning" set from 10 % to 15 %;
+    // each held when read again.
+    public const string AddOnPossibleCash = "AddOnPossibleCashValues";
+    public const string AddOnPossibleNumbers = "AddOnPossibleNumericValues";
+    public const string AddOnCashPresets = AddOnPossibleCash + ".IntervalValues";
+    public const string RemoveAddOnEvent = "EventFmxRemoveAddOn";
+    public const string AddBonusEvent = "EventFmxAddContractBonus";
+    public const string AddClauseEvent = "EventFmxAddContractClause";
+    public const string NoData = "null";
+
+    public static readonly string[] AddOnEditorProperties =
+        [AddOnName, AddOnCash, AddOnNumber, AddOnCanBeRemoved, AddOnPossibleCash, AddOnPossibleNumbers, ComponentState];
+
+    public static readonly string[] AddOnOfferProperties = [BonusesCanAdd, ClausesCanAdd];
+
     /// <summary>The session's property for a money term, and its editor.</summary>
     public static (string Property, string Component) CashTermOf(ContractCashTermKind kind)
     {
@@ -112,7 +134,8 @@ internal static class ContractTalksConstants
         {
             ContractCashTermKind.Wage => (Wage, "WeeklyWageComponentInfo"),
             ContractCashTermKind.LoyaltyBonus => (LoyaltyBonus, "LoyaltyBonusComponentInfo"),
-            _ => (AgentFee, "AgentFeeComponentInfo")
+            ContractCashTermKind.AgentFee => (AgentFee, "AgentFeeComponentInfo"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A bonus's or clause's amount is in its own editor.")
         };
     }
 }
