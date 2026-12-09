@@ -194,6 +194,12 @@ public class ContractTalksPress
     /// <summary>What the agent said after the press.</summary>
     public List<string> AgentReply { get; set; } = [];
 
+    /// <summary>
+    /// The game's own confirmation the button asks for (one that ends the talks), in the game's language: what
+    /// expectedConfirmation must be to press it.
+    /// </summary>
+    public string? Confirmation { get; set; }
+
     /// <summary>The talks as they stand: after the press, or now for a dry run.</summary>
     public ContractTalks? Talks { get; set; }
 

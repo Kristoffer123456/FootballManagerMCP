@@ -3,6 +3,7 @@ using FootballManager.Application.Exceptions;
 using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Scouting;
 
 namespace FootballManager.Application.Services;
 
@@ -18,12 +19,12 @@ public interface IContractTalksService
     /// Presses one of the agent's buttons in the stage the talks are at, by its label: the talks are opened in the
     /// game (which starts them where none are under way), the button pressed and the panel closed again. A button of
     /// the contract stage sends the contract on the table, so it's pressed only when expectedWage and expectedLength
-    /// match those terms. Buttons that end the talks are refused (the game asks to confirm in a dialog). A dry run
-    /// unless <paramref name="apply"/>; writes go through the save guard.
+    /// match those terms. A button that ends the talks opens the game's confirmation dialog, answered "Yes" only when
+    /// expectedConfirmation is its text. A dry run unless <paramref name="apply"/>; writes go through the save guard.
     /// </summary>
     Task<Result<ContractTalksPress>> PressAsync(
         int playerId, string button, bool apply, string? expectedWage = null, string? expectedLength = null,
-        CancellationToken cancellationToken = default);
+        string? expectedConfirmation = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Changes the contract on the table in talks under way at the contract stage: its wage, length, loyalty bonus and
@@ -43,7 +44,7 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
 {
     public async Task<Result<ContractTalksPress>> PressAsync(
         int playerId, string button, bool apply, string? expectedWage = null, string? expectedLength = null,
-        CancellationToken cancellationToken = default)
+        string? expectedConfirmation = null, CancellationToken cancellationToken = default)
     {
         var read = await GetAsync(playerId, cancellationToken);
 
@@ -68,10 +69,16 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
             return Refuse($"'{action.Title}' is greyed out in the game now: pressing it does nothing. Nothing was pressed.");
         }
 
-        if (action.EndsTalks)
+        if (action.EndsTalks && string.IsNullOrWhiteSpace(action.Confirmation))
         {
-            return Refuse($"'{action.Title}' ends the talks, and the game asks to confirm that in a dialog this tool doesn't " +
-                          "answer yet: ask the user to end them in the game. Nothing was pressed.");
+            return Refuse($"'{action.Title}' ends the talks, and the game gives no confirmation text to check its dialog " +
+                          "against: ask the user to end them in the game. Nothing was pressed.");
+        }
+
+        if (action.EndsTalks && apply && !Same(action.Confirmation, expectedConfirmation))
+        {
+            return Refuse($"'{action.Title}' ends the talks, which can't be undone: the game asks \"{action.Confirmation}\". " +
+                          "Once the user has agreed, give that text as expectedConfirmation. Nothing was pressed.");
         }
 
         if (talks.Stage == ContractTalksStage.Contract
@@ -84,13 +91,21 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
 
         var press = new ContractTalksPress
         {
-            PlayerId = playerId, Name = talks.Name, Button = action.Title, Stage = talks.Stage, Talks = talks
+            PlayerId = playerId, Name = talks.Name, Button = action.Title, Stage = talks.Stage, Talks = talks,
+            Confirmation = action.Confirmation
         };
 
         if (!apply)
         {
             press.Notes.Add($"Dry run: nothing was pressed. With apply=true the tool opens his talks in the game, presses " +
                             $"'{action.Title}' and closes them again; the talks stay where the press leaves them.");
+
+            if (action.EndsTalks)
+            {
+                press.Notes.Add($"'{action.Title}' ends the talks, which can't be undone, and the game asks to confirm: " +
+                                $"\"{action.Confirmation}\". The tool answers Yes only with that text as expectedConfirmation, " +
+                                "given once the user has agreed.");
+            }
 
             if (!UnderWay(talks))
             {
@@ -143,6 +158,19 @@ public partial class ContractTalksService(IContractTalksGameClient game, ISaveGu
                 }
 
                 press.Applied = true;
+
+                if (action.EndsTalks)
+                {
+                    var answer = await game.ConfirmAsync(action.Confirmation!, cancellationToken);
+                    press.Notes.Add(answer.State switch
+                    {
+                        DialogState.Answered => "The game's confirmation was answered Yes.",
+                        DialogState.NotShown => "No confirmation showed in the game: read the talks to see whether they ended.",
+                        DialogState.NotAnswered => $"The dialog that showed (\"{answer.Text}\") isn't the one asked for, so it " +
+                                                   "wasn't answered: the talks go on. The user answers it in the game.",
+                        _ => "The confirmation was answered Yes, but whether it closed isn't known: read the talks."
+                    });
+                }
             }
             finally
             {

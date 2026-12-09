@@ -309,9 +309,10 @@ public class ContractTermsBridgeClientTests
     {
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(GameBridge.HttpClientName).Returns(_ => new HttpClient(game) { BaseAddress = new Uri("http://localhost:5121") });
-        return new ContractTalksBridgeClient(new GameBridge(factory, NullLogger<GameBridge>.Instance),
+        var bridge = new GameBridge(factory, NullLogger<GameBridge>.Instance);
+        return new ContractTalksBridgeClient(bridge,
             places ?? new Places(new PlayerPlace("Human", $"Club.MainTeam.Players[UniqueId={Mellingen}]")),
-            Substitute.For<IScoutingEditorGameClient>());
+            Substitute.For<IScoutingEditorGameClient>(), new GameDialogs(bridge));
     }
 
     // Answers in turn, and keeps each request as "METHOD /path?query", unescaped.

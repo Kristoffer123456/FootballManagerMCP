@@ -36,7 +36,8 @@ public class ContractsController(
     /// Presses one of the agent's buttons in a player's contract talks, by its label, at the stage they are at: the
     /// talks are opened in the game (starting them where none are under way), the button pressed and the panel closed.
     /// A contract-stage button sends the contract on the table, so it needs expectedWage and expectedLength matching
-    /// those terms. Buttons that end the talks are refused. A dry run unless apply=true.
+    /// those terms. A button that ends the talks needs expectedConfirmation, the game's confirmation as the dry run
+    /// gives it. A dry run unless apply=true.
     /// </summary>
     [HttpPost("{playerId:int}/talks/press")]
     public async Task<Results<Ok<ContractTalksPressResponse>, BadRequest, NotFound, ProblemHttpResult>> PressTalksAsync(
@@ -52,7 +53,8 @@ public class ContractsController(
         }
 
         var result = await talksService.PressAsync(
-            playerId, request.Button, apply, request.ExpectedWage, request.ExpectedLength, cancellationToken);
+            playerId, request.Button, apply, request.ExpectedWage, request.ExpectedLength, request.ExpectedConfirmation,
+            cancellationToken);
         return result.ToGetResult<ContractTalksPress, ContractTalksPressResponse>(press => press.Adapt<ContractTalksPressResponse>());
     }
 

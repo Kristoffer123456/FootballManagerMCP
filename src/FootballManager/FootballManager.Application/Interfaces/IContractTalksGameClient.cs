@@ -1,4 +1,5 @@
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Scouting;
 
 namespace FootballManager.Application.Interfaces;
 
@@ -25,6 +26,12 @@ public interface IContractTalksGameClient
 
     /// <summary>Closes the talks panel, whoever opened it; nothing when none is open.</summary>
     Task CloseAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Answers "Yes" to the confirmation dialog a press opened, only when its text holds <paramref name="confirmation"/>;
+    /// the state says whether a dialog showed and was answered.
+    /// </summary>
+    Task<DialogAnswer> ConfirmAsync(string confirmation, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// One money term of the contract on the table, as its editor in the game holds it, read without opening the talks;

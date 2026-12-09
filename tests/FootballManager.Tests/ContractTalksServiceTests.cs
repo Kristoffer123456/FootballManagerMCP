@@ -4,6 +4,7 @@ using FootballManager.Application.Interfaces;
 using FootballManager.Application.ResultErrors;
 using FootballManager.Application.Services;
 using FootballManager.Domain.Contracts;
+using FootballManager.Domain.Scouting;
 using FootballManager.Domain.Saves;
 using NSubstitute;
 
@@ -134,6 +135,63 @@ public class ContractTalksServiceTests
         Assert.Contains("ends the talks", Assert.Single(result.Errors.OfType<ValidationError>()).ErrorMessages.Single(),
             StringComparison.Ordinal);
         await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    private const string EndConfirmation = "Er du sikker på at du ønsker å avlyse forhandlingene? Avtalen vil bli kansellert…";
+
+    [Fact]
+    public async Task Ending_the_talks_without_the_games_confirmation_is_refused()
+    {
+        _talks.PromisesAgent!.Actions[0].Confirmation = EndConfirmation;
+
+        var result = await _service.PressAsync(Saevar, "Avlys forhandlinger", apply: true, expectedConfirmation: "Ja");
+
+        Assert.Contains(EndConfirmation, Assert.Single(result.Errors.OfType<ValidationError>()).ErrorMessages.Single(),
+            StringComparison.Ordinal);
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task A_dry_run_of_ending_the_talks_gives_the_games_confirmation()
+    {
+        _talks.PromisesAgent!.Actions[0].Confirmation = EndConfirmation;
+
+        var press = (await _service.PressAsync(Saevar, "Avlys forhandlinger", apply: false)).Value;
+
+        Assert.Equal(EndConfirmation, press.Confirmation);
+        Assert.Contains(press.Notes, note => note.Contains("can't be undone", StringComparison.Ordinal));
+        await _game.DidNotReceiveWithAnyArgs().OpenAsync(default);
+    }
+
+    [Fact]
+    public async Task The_talks_are_ended_by_answering_the_games_confirmation()
+    {
+        _talks.PromisesAgent!.Actions[0].Confirmation = EndConfirmation;
+        _game.ConfirmAsync(EndConfirmation, Arg.Any<CancellationToken>())
+            .Returns(new DialogAnswer { State = DialogState.Answered, Text = "Avlys forhandlinger: " + EndConfirmation });
+
+        var press = (await _service.PressAsync(Saevar, "Avlys forhandlinger", apply: true, expectedConfirmation: EndConfirmation)).Value;
+
+        Assert.True(press.Applied);
+        Assert.Contains(press.Notes, note => note.Contains("answered Yes", StringComparison.Ordinal));
+        Received.InOrder(() =>
+        {
+            _game.PressAsync("Avlys forhandlinger", Arg.Any<CancellationToken>());
+            _game.ConfirmAsync(EndConfirmation, Arg.Any<CancellationToken>());
+            _game.CloseAsync(Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task Another_dialog_is_left_unanswered()
+    {
+        _talks.PromisesAgent!.Actions[0].Confirmation = EndConfirmation;
+        _game.ConfirmAsync(EndConfirmation, Arg.Any<CancellationToken>())
+            .Returns(new DialogAnswer { State = DialogState.NotAnswered, Text = "Noe annet" });
+
+        var press = (await _service.PressAsync(Saevar, "Avlys forhandlinger", apply: true, expectedConfirmation: EndConfirmation)).Value;
+
+        Assert.Contains(press.Notes, note => note.Contains("wasn't answered", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -14,7 +14,8 @@ namespace FootballManager.Infrastructure.Clients;
 // reaches him: the game's two edit sessions (promises, contract), built for the user's club; reading opens nothing.
 // Pressing an agent's button opens the talks' panel from his menu, finds the button in the panel's /ui tree by its
 // label and presses it with /click, as TransferBridgeClient does the offer panel's; /closepanel closes it again.
-internal sealed partial class ContractTalksBridgeClient(GameBridge bridge, IPlayerPlaces places, IScoutingEditorGameClient players)
+internal sealed partial class ContractTalksBridgeClient(
+    GameBridge bridge, IPlayerPlaces places, IScoutingEditorGameClient players, GameDialogs dialogs)
     : IContractTalksGameClient
 {
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(300);
@@ -98,6 +99,13 @@ internal sealed partial class ContractTalksBridgeClient(GameBridge bridge, IPlay
         }
 
         return true;
+    }
+
+    // "Avlys forhandlinger" opens the game's GenericModalDialog ("Er du sikker på at du ønsker å avlyse
+    // forhandlingene? ..."); its "Ja" sends EventFmxExitNegotiations to the talks and closes their panel (09/12/2026).
+    public Task<DialogAnswer> ConfirmAsync(string confirmation, CancellationToken cancellationToken = default)
+    {
+        return dialogs.AnswerYesAsync(confirmation, cancellationToken);
     }
 
     public Task CloseAsync(CancellationToken cancellationToken = default)

@@ -62,13 +62,15 @@ public static class ContractsTools
                  "apply=true the tool opens his talks in the game (starting them where none are under way, as his " +
                  "menu's contract entry does), presses the button and closes the panel again; the talks stay where the " +
                  "press leaves them. A contract-stage button sends the contract on the table, so it's pressed only with " +
-                 "expectedWage and expectedLength matching those terms as get_contract_talks shows them. Buttons that " +
-                 "end the talks are refused (the game asks to confirm in a dialog): the user ends them in the game. " +
-                 "Never apply without the user's explicit agreement to this player and these promises or terms, asked " +
+                 "expectedWage and expectedLength matching those terms as get_contract_talks shows them. A button " +
+                 "that ends the talks (\"Avlys forhandlinger\", endsTalks in get_contract_talks) can't be undone and " +
+                 "the game asks to confirm it: the dry run returns that confirmation, and with apply=true and " +
+                 "expectedConfirmation set to it the tool answers the game's dialog Yes. Never apply without the user's explicit agreement to this player and these promises or terms, asked " +
                  "for each press. Without apply it's a dry run: the button found and the talks now. Returns playerId, " +
                  "name, button, stage, applied, agentReply (what the agent said after), talks (as get_contract_talks " +
-                 "returns them, after the press) and notes. 400 with the reason when the button isn't shown, is greyed " +
-                 "out, ends the talks, or the terms don't match (nothing pressed); 404 when no list the tools read " +
+                 "returns them, after the press), confirmation (an ending button's) and notes. 400 with the reason " +
+                 "when the button isn't shown, is greyed out, or the terms or confirmation don't match (nothing " +
+                 "pressed); 404 when no list the tools read " +
                  "holds him; 503 when the game isn't running." + Guarded)]
     public static async Task<string> PressContractTalksButton(
         IHttpClientFactory httpFactory,
@@ -78,12 +80,14 @@ public static class ContractsTools
                      "get_contract_talks shows it (e.g. \"Kr 1 350 000 p/å\").")] string? expectedWage = null,
         [Description("For a contract-stage button: the length of the terms the user agreed to, exactly as " +
                      "get_contract_talks shows it (e.g. \"3 år (Sep 2028 - Des 2031)\").")] string? expectedLength = null,
+        [Description("For a button that ends the talks: the game's confirmation, exactly as the dry run's " +
+                     "confirmation gives it.")] string? expectedConfirmation = null,
         [Description("false (default) for a dry run; true presses the button in the game.")] bool apply = false)
     {
         var http = httpFactory.CreateClient("FootballManagerApi");
         var response = await http.PostAsJsonAsync(
             $"/api/v1/contracts/{playerId}/talks/press?apply={(apply ? "true" : "false")}",
-            new { button, expectedWage, expectedLength });
+            new { button, expectedWage, expectedLength, expectedConfirmation });
         return await response.ReadContentOrError();
     }
 
